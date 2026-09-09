@@ -8,7 +8,8 @@ Stage 1.1 — Minimal VisionGuide Application
 
 Stage 1.1 provides a small standard-library-only application that loads basic
 configuration, logs its lifecycle, accepts simple terminal commands, returns
-text responses, and shuts down cleanly.
+text responses, and shuts down cleanly. Stage 1.2 adds lightweight shared data
+models for frames, commands, detections, and responses.
 
 ## Development environment
 
