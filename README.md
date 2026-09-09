@@ -2,26 +2,42 @@
 
 ## Current phase
 
-Stage 0.2 — Development Environment Setup
+Stage 1.1 — Minimal VisionGuide Application
 
-## Purpose
+## What is included
 
-This repository is the controlled starting point for the VisionGuide wearable
-vision-assistance project. Application development has not started yet.
+Stage 1.1 provides a small standard-library-only application that loads basic
+configuration, logs its lifecycle, accepts simple terminal commands, returns
+text responses, and shuts down cleanly.
 
-## Development location
+## Development environment
 
-`D:\VisionGuide_V1`
+Use the project virtual environment with Python 3.12:
 
-## Python environment
+```powershell
+D:\VisionGuide_V1\.venv\Scripts\Activate.ps1
+```
 
-Development uses an isolated local virtual environment at `.venv`. The
-currently available system interpreter is Python 3.14.6. Python 3.12 is
-recommended for the future application stack and has not been installed by
-this stage.
+## Run the application
 
-## Scope
+From the project root:
 
-This stage establishes only the repository, virtual environment, editor
-configuration, and a basic environment verification test. VisionGuide
-features and AI dependencies will be introduced in later, approved stages.
+```powershell
+python main.py
+```
+
+Enter `status`, `hello`, or `quit`. Unknown commands are reported safely.
+
+## Run tests
+
+The tests use Python's standard-library `unittest` runner:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Intentionally not implemented
+
+This stage does not include camera, microphone, audio, OCR, speech
+recognition, text-to-speech, AI/ML models, hardware adapters, or future
+VisionGuide architecture.
