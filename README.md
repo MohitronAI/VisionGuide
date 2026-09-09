@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 1.3 — Platform Interfaces
+Stage 1.4 — Configuration, Logging & Error Handling
 
 ## What is included
 
@@ -11,6 +11,8 @@ configuration, logs its lifecycle, accepts simple terminal commands, returns
 text responses, and shuts down cleanly. Stage 1.2 adds lightweight shared data
 models for frames, commands, detections, and responses. Stage 1.3 adds
 hardware-independent platform interfaces without implementing hardware access.
+Stage 1.4 adds typed runtime settings, centralized console logging, and basic
+configuration/error validation.
 
 ## Development environment
 

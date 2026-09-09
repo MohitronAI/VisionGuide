@@ -1,0 +1,4 @@
+name: VisionGuide
+version: 1.4.0
+environment: development
+log_level: INFO

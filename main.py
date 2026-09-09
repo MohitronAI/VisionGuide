@@ -1,13 +1,23 @@
+import logging
+
 from app.application import (
     ApplicationState,
     VisionGuideApplication,
-    configure_logging,
 )
+from app.config.settings import Settings
+from app.utils.logger import configure_logging
+from app.utils.validation import ConfigurationError
 
 
 def main() -> int:
-    configure_logging()
-    application = VisionGuideApplication()
+    try:
+        settings = Settings.load()
+        configure_logging(settings.log_level)
+        application = VisionGuideApplication(settings)
+    except ConfigurationError as error:
+        configure_logging()
+        logging.getLogger("visionguide").error("configuration error: %s", error)
+        return 2
     application.initialize()
 
     try:
