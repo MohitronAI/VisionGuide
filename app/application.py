@@ -1,25 +1,11 @@
 import logging
-import os
-from dataclasses import dataclass
 from enum import Enum
 
+from app.config.settings import Settings
+from app.utils.logger import configure_logging
 
-LOGGER = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class ApplicationConfig:
-    name: str = "VisionGuide"
-    version: str = "1.1.0"
-    environment: str = "development"
-
-    @classmethod
-    def load(cls) -> "ApplicationConfig":
-        return cls(
-            name=os.getenv("VISIONGUIDE_NAME", cls.name),
-            version=os.getenv("VISIONGUIDE_VERSION", cls.version),
-            environment=os.getenv("VISIONGUIDE_ENV", cls.environment),
-        )
+ApplicationConfig = Settings
+LOGGER = logging.getLogger("visionguide.application")
 
 
 class ApplicationState(Enum):
@@ -51,6 +37,10 @@ class VisionGuideApplication:
         if self.state is not ApplicationState.RUNNING:
             return "VisionGuide is not running."
 
+        if not isinstance(command, str):
+            LOGGER.warning("received invalid command input")
+            return "Unknown command. Try 'status', 'hello', or 'quit'."
+
         normalized_command = command.strip().lower()
         if normalized_command == "status":
             return "VisionGuide is running."
@@ -67,7 +57,3 @@ class VisionGuideApplication:
         LOGGER.info("%s stopping", self.config.name)
         self.state = ApplicationState.STOPPED
         LOGGER.info("%s stopped", self.config.name)
-
-
-def configure_logging() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
