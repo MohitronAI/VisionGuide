@@ -3,6 +3,8 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+app/models/__pycache__/
+app/models/**/*.pyc
 
 # Local virtual environment
 .venv/
@@ -23,6 +25,10 @@ outputs/
 # Downloaded model and framework caches
 models/
 .cache/
+
+# Keep the application source package visible to Git.
+!app/models/
+!app/models/**
 
 # Editor and operating-system files
 .vscode/*.code-workspace
