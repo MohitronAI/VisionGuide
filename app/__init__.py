@@ -1,0 +1,1 @@
+"""Minimal VisionGuide application package."""
