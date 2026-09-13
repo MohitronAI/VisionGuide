@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 1.4 — Configuration, Logging & Error Handling
+Stage 2.1 — Laptop Camera
 
 ## What is included
 
@@ -13,6 +13,45 @@ models for frames, commands, detections, and responses. Stage 1.3 adds
 hardware-independent platform interfaces without implementing hardware access.
 Stage 1.4 adds typed runtime settings, centralized console logging, and basic
 configuration/error validation.
+Stage 2.1 adds a concrete OpenCV laptop webcam adapter behind the existing
+hardware-independent `Camera` protocol. The adapter returns the shared `Frame`
+model with the captured image in `Frame.metadata["image"]`.
+
+## Laptop camera dependency
+
+Install the tracked runtime dependency in the Python 3.12 environment:
+
+```powershell
+D:\VisionGuide_V1\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+The implementation lives in `app/platform/laptop/camera.py`; OpenCV camera
+objects are kept inside `LaptopCamera` and are not exposed to application core
+code.
+
+### Manual laptop camera verification
+
+From the project root, run this one-shot check. It opens the default webcam,
+captures one frame, verifies image data, and releases the camera:
+
+```powershell
+@'
+from app.platform.laptop import LaptopCamera
+
+camera = LaptopCamera()
+try:
+    camera.start()
+    frame = camera.capture_frame()
+    image = frame.metadata["image"]
+    print(f"Captured {frame.frame_id}: shape={image.shape}, dtype={image.dtype}")
+finally:
+    camera.stop()
+    print("Camera released.")
+'@ | D:\VisionGuide_V1\.venv\Scripts\python.exe -
+```
+
+The command should print a non-empty image shape and `Camera released.`.
+After it exits, the webcam should be available to another application.
 
 ## Development environment
 
@@ -54,6 +93,5 @@ python -m unittest discover -s tests -v
 
 ## Intentionally not implemented
 
-This stage does not include camera, microphone, audio, OCR, speech
-recognition, text-to-speech, AI/ML models, hardware adapters, or future
-VisionGuide architecture.
+This stage does not include continuous vision, OCR, speech recognition,
+text-to-speech, AI/ML models, or other hardware adapters.
