@@ -32,6 +32,18 @@ python main.py
 
 Enter `status`, `hello`, or `quit`. Unknown commands are reported safely.
 
+## Configuration
+
+Runtime configuration is loaded by `app/config/settings.py`. The defaults are
+defined in the `Settings` dataclass, and supported environment variables can
+override those values, including `VISIONGUIDE_NAME`, `VISIONGUIDE_VERSION`,
+`VISIONGUIDE_ENV`, and `VISIONGUIDE_LOG_LEVEL`.
+
+The file `app/config/defaults.yaml` is currently informational/reference
+configuration only; it is not loaded by the application. This may be revisited
+in a future configuration stage if a real YAML configuration source becomes
+necessary.
+
 ## Run tests
 
 The tests use Python's standard-library `unittest` runner:
