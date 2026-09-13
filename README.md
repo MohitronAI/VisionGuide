@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 2.1 — Laptop Camera
+Stage 2.3 — YOLO Object Detection
 
 ## What is included
 
@@ -16,14 +16,42 @@ configuration/error validation.
 Stage 2.1 adds a concrete OpenCV laptop webcam adapter behind the existing
 hardware-independent `Camera` protocol. The adapter returns the shared `Frame`
 model with the captured image in `Frame.metadata["image"]`.
+Stage 2.2 adds a lightweight `FrameManager` that depends on the existing
+`Camera` protocol, stores the latest captured frame, and optionally retains a
+bounded recent-frame history without processing image data.
+Stage 2.3 adds a modular `ObjectDetector` that accepts a `Frame`, reads the
+image payload from `Frame.metadata["image"]`, and converts YOLO detection output
+into VisionGuide `BoundingBox` and `Detection` objects.
 
-## Laptop camera dependency
+## Architecture path
 
-Install the tracked runtime dependency in the Python 3.12 environment:
+```text
+Laptop Camera
+     ↓
+    Frame
+     ↓
+FrameManager
+     ↓
+ObjectDetector
+     ↓
+YOLO26n
+     ↓
+Detection[]
+```
+
+## Runtime dependencies
+
+Install the tracked runtime dependencies in the Python 3.12 environment:
 
 ```powershell
 D:\VisionGuide_V1\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+
+The current Stage 2.3 runtime stack includes OpenCV, Ultralytics, PyTorch, and
+Torchvision. The verified environment is Python 3.12.10 with CUDA-enabled
+PyTorch and an RTX 3050 Laptop GPU.
+
+## Laptop camera dependency
 
 The implementation lives in `app/platform/laptop/camera.py`; OpenCV camera
 objects are kept inside `LaptopCamera` and are not exposed to application core
@@ -52,6 +80,34 @@ finally:
 
 The command should print a non-empty image shape and `Camera released.`.
 After it exits, the webcam should be available to another application.
+
+## Object detection
+
+The current detector implementation is in `app/vision/object_detector.py`.
+It accepts an injected model backend and transforms a VisionGuide `Frame`
+into a list of `Detection` objects.
+
+The detector reads the image payload from `Frame.metadata["image"]`, invokes the
+configured model with a configurable device, and applies a default confidence
+threshold of `0.25`. Detections below that threshold are omitted before they are
+returned to the caller. YOLO bounding boxes are converted from `x1, y1, x2, y2`
+to the VisionGuide `BoundingBox` model using `x`, `y`, `width`, and `height`.
+
+### Object detector example
+
+```python
+from app.models import Frame
+from app.vision import ObjectDetector
+from ultralytics import YOLO
+
+model = YOLO("yolo26n.pt")
+detector = ObjectDetector(model, device=0, confidence_threshold=0.25)
+frame = Frame(frame_id="frame-1", metadata={"image": image})
+detections = detector.detect(frame)
+```
+
+The verified model path is `yolo26n.pt`. The model is injected for testability
+and is reused across frames rather than recreated for each call.
 
 ## Development environment
 
