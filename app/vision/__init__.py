@@ -2,5 +2,6 @@
 
 from .frame_manager import FrameManager
 from .object_detector import ObjectDetector
+from .ocr_engine import PaddleOCRAdapter
 
-__all__ = ["FrameManager", "ObjectDetector"]
+__all__ = ["FrameManager", "ObjectDetector", "PaddleOCRAdapter"]

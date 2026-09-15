@@ -3,6 +3,7 @@
 from .commands import Command, CommandType
 from .detections import BoundingBox, Detection
 from .responses import Response, ResponseType
+from .ocr import OCRResult
 from .schemas import Frame
 
 __all__ = [
@@ -11,6 +12,7 @@ __all__ = [
     "CommandType",
     "Detection",
     "Frame",
+    "OCRResult",
     "Response",
     "ResponseType",
 ]

@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 2.3 — YOLO Object Detection
+Stage 2.4 — PaddleOCR
 
 ## What is included
 
@@ -22,6 +22,9 @@ bounded recent-frame history without processing image data.
 Stage 2.3 adds a modular `ObjectDetector` that accepts a `Frame`, reads the
 image payload from `Frame.metadata["image"]`, and converts YOLO detection output
 into VisionGuide `BoundingBox` and `Detection` objects.
+Stage 2.4 adds a hardware-independent `OCR` protocol, an immutable
+`OCRResult` model, and a `PaddleOCRAdapter` that converts PaddleOCR output into
+VisionGuide results without exposing PaddleOCR objects to the core.
 
 ## Architecture path
 
@@ -37,6 +40,18 @@ ObjectDetector
 YOLO26n
      ↓
 Detection[]
+```
+
+The OCR boundary follows the same platform-independent pattern:
+
+```text
+Frame
+  ↓
+OCR Protocol
+  ↓
+PaddleOCRAdapter
+  ↓
+OCRResult[]
 ```
 
 ## Runtime dependencies
@@ -109,6 +124,33 @@ detections = detector.detect(frame)
 The verified model path is `yolo26n.pt`. The model is injected for testability
 and is reused across frames rather than recreated for each call.
 
+## OCR
+
+The OCR abstraction is defined by the `OCR` protocol in
+`app/platform/interfaces/ocr.py`. `PaddleOCRAdapter` is implemented in
+`app/vision/ocr_engine.py`; it accepts either a VisionGuide `Frame` or an image,
+reuses one initialized OCR backend, and returns `OCRResult` values containing
+recognized text, confidence, and an optional shared `BoundingBox`.
+
+PaddleOCR is intentionally isolated from the main Windows VisionGuide
+environment. The currently validated PaddleOCR runtime uses PaddlePaddle 3.3.1
+and PaddleOCR 3.7.0 in a separate WSL2 Ubuntu environment with Python 3.12.10,
+CUDA, and the RTX 3050 GPU. PaddleOCR is not listed in the main
+`requirements.txt`, and Windows-to-WSL IPC/service integration is not
+implemented in this stage.
+
+The validated isolated runtime recognized:
+
+```text
+VISIONGUIDE TEST
+EXIT - 25 METERS
+```
+
+with confidence values of approximately `0.9992765` and `0.9838995`.
+Initialization and inference were verified on the GPU. The reported
+approximately 0.979-second measurement included OCR object initialization and
+model setup, so it is not a steady-state inference benchmark.
+
 ## Development environment
 
 Use the project virtual environment with Python 3.12:
@@ -149,5 +191,5 @@ python -m unittest discover -s tests -v
 
 ## Intentionally not implemented
 
-This stage does not include continuous vision, OCR, speech recognition,
-text-to-speech, AI/ML models, or other hardware adapters.
+This stage does not include continuous vision, WSL2 IPC/service integration,
+speech recognition, text-to-speech, or other hardware adapters.
