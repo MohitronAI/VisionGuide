@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 2.4 — PaddleOCR
+Stage 3.1 — Speech-to-Text
 
 ## What is included
 
@@ -25,6 +25,9 @@ into VisionGuide `BoundingBox` and `Detection` objects.
 Stage 2.4 adds a hardware-independent `OCR` protocol, an immutable
 `OCRResult` model, and a `PaddleOCRAdapter` that converts PaddleOCR output into
 VisionGuide results without exposing PaddleOCR objects to the core.
+Stage 3.1 adds a provider-independent speech input pipeline with a
+sounddevice-backed laptop microphone adapter and a reusable faster-whisper
+adapter.
 
 ## Architecture path
 
@@ -189,7 +192,22 @@ The tests use Python's standard-library `unittest` runner:
 python -m unittest discover -s tests -v
 ```
 
+## Speech input
+
+Stage 3.1 captures mono 16 kHz PCM audio through the default Windows input
+device and transcribes it with `faster-whisper`. The model defaults to
+`base.en`, selects CUDA/float16 when available, and otherwise falls back to
+CPU/int8. Settings can be changed with `VISIONGUIDE_MICROPHONE_DEVICE`,
+`VISIONGUIDE_STT_MODEL_SIZE`, `VISIONGUIDE_STT_DEVICE`, and
+`VISIONGUIDE_STT_COMPUTE_TYPE`.
+
+Run the real microphone and local transcription check from the repository root:
+
+```powershell
+D:/VisionGuide_V1/.venv/Scripts/python.exe -m scripts.test_microphone_stt
+```
+
 ## Intentionally not implemented
 
 This stage does not include continuous vision, WSL2 IPC/service integration,
-speech recognition, text-to-speech, or other hardware adapters.
+text-to-speech, command routing, or other future voice-loop stages.

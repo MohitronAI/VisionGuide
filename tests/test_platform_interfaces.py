@@ -1,7 +1,7 @@
 import unittest
 
-from app.models import Frame
-from app.platform.interfaces import AudioOutput, Camera, Microphone
+from app.models import AudioData, Frame, SpeechToTextResult
+from app.platform.interfaces import AudioOutput, Camera, Microphone, SpeechToText
 
 
 class TestCamera:
@@ -19,8 +19,8 @@ class TestMicrophone:
     def start(self) -> None:
         pass
 
-    def capture_audio(self) -> bytes:
-        return b"test-audio"
+    def capture_audio(self) -> AudioData:
+        return AudioData(b"\0\0", 16000)
 
     def stop(self) -> None:
         pass
@@ -35,6 +35,11 @@ class TestAudioOutput:
 
     def stop(self) -> None:
         pass
+
+
+class TestSpeechToText:
+    def transcribe(self, audio: AudioData) -> SpeechToTextResult:
+        return SpeechToTextResult("test transcription")
 
 
 class PlatformInterfaceTest(unittest.TestCase):
@@ -55,7 +60,7 @@ class PlatformInterfaceTest(unittest.TestCase):
         audio = microphone.capture_audio()
         microphone.stop()
 
-        self.assertEqual(audio, b"test-audio")
+        self.assertIsInstance(audio, AudioData)
         self.assertIsInstance(microphone, Microphone)
 
     def test_audio_output_protocol_accepts_a_matching_test_double(self):
@@ -66,6 +71,14 @@ class PlatformInterfaceTest(unittest.TestCase):
         audio_output.stop()
 
         self.assertIsInstance(audio_output, AudioOutput)
+
+    def test_speech_to_text_protocol_accepts_a_matching_test_double(self):
+        speech_to_text: SpeechToText = TestSpeechToText()
+
+        result = speech_to_text.transcribe(AudioData(b"\0\0", 16000))
+
+        self.assertEqual(result.text, "test transcription")
+        self.assertIsInstance(speech_to_text, SpeechToText)
 
 
 if __name__ == "__main__":

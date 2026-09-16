@@ -3,3 +3,5 @@ ultralytics>=8.4.150,<9.0
 torch>=2.14.0,<2.15.0
 torchvision>=0.29.0,<0.30.0
 openai>=3.14.0,<4.0
+sounddevice>=0.5.6,<1.0
+faster-whisper>=1.2.1,<2.0

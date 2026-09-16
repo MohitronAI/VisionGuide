@@ -1,5 +1,7 @@
 from typing import Protocol, runtime_checkable
 
+from app.models import AudioData
+
 
 @runtime_checkable
 class Microphone(Protocol):
@@ -8,7 +10,7 @@ class Microphone(Protocol):
     def start(self) -> None:
         ...
 
-    def capture_audio(self) -> bytes:
+    def capture_audio(self, duration_seconds: float = 3.0) -> AudioData:
         ...
 
     def stop(self) -> None:

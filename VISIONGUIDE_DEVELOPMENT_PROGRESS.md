@@ -383,11 +383,11 @@ accepts speech commands, chooses an action, and speaks a response.
 The complete test command currently reports:
 
 ```text
-Ran 59 tests
+Ran 74 tests
 OK
 ```
 
-Therefore, the current automated result is **59/59 tests passing**. The tests
+Therefore, the current automated result is **74/74 tests passing**. The tests
 cover the application lifecycle, configuration, logging, validation, shared
 models, platform protocols, laptop-camera behavior, frame management, object
 detection conversion, OCR conversion, and vision-understanding behavior.
@@ -413,8 +413,9 @@ The following limitations remain visible and should not be hidden:
 
 - **Speaker: FAIL** — A Windows test tone was issued, but it was not audible
   during manual confirmation.
-- **Microphone: SKIPPED** — A microphone device exists, but no safe audio
-  capture backend was installed in the project environment.
+- **Microphone and speech-to-text: PASS** — The Windows microphone captured
+  mono 16 kHz PCM audio, and the local faster-whisper adapter transcribed a
+  real four-second recording.
 - **OpenAI Vision: SKIPPED** — Local API credentials were not configured, so
   no real provider request was made.
 
@@ -455,7 +456,7 @@ vision-understanding stages.
 
 ### Validated
 
-- 59/59 automated tests
+- 74/74 automated tests
 - Real laptop camera capture
 - Real camera plus FrameManager integration
 - Real YOLO GPU inference on the RTX 3050
@@ -470,9 +471,8 @@ vision-understanding stages.
 
 ## 11. What Comes Next
 
-The planned next stage is **Stage 3.1 — Speech-to-Text**. It should
-eventually provide a microphone adapter and convert spoken audio into a text
-command:
+Stage 3.1 — Speech-to-Text provides a microphone adapter and converts spoken
+audio into a provider-independent transcription result:
 
 ```text
 Microphone
@@ -484,7 +484,9 @@ Speech-to-Text
 Text Command
 ```
 
-Stage 3.1 is planned work only and has not been started here.
+Stage 3.1 is implemented, tested with mocked backends, and validated against
+the laptop microphone and a local faster-whisper model. Command routing and
+the complete voice loop remain future work.
 
 After speech-to-text, later stages may connect:
 
@@ -504,5 +506,5 @@ VisionGuide started as an empty project. We first created a stable Windows
 development environment, then built the software foundation, then added camera
 input and independent AI vision modules for object detection, OCR, and image
 understanding. Each major component has been tested independently, and the
-project currently has 59/59 automated tests passing. The next major step is
-adding speech input.
+project currently has 74/74 automated tests passing. Speech input is now
+implemented; command routing and the complete voice loop remain future work.

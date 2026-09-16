@@ -10,15 +10,40 @@ class Settings:
     version: str = "1.4.0"
     environment: str = "development"
     log_level: str = "INFO"
+    microphone_device: str | None = None
+    audio_sample_rate: int = 16000
+    audio_channels: int = 1
+    stt_model_size: str = "base.en"
+    stt_device: str = "auto"
+    stt_compute_type: str = "auto"
 
     @classmethod
     def load(cls) -> "Settings":
-        settings = cls(
-            name=os.getenv("VISIONGUIDE_NAME", cls.name),
-            version=os.getenv("VISIONGUIDE_VERSION", cls.version),
-            environment=os.getenv("VISIONGUIDE_ENV", cls.environment),
-            log_level=os.getenv("VISIONGUIDE_LOG_LEVEL", cls.log_level).upper(),
-        )
+        try:
+            settings = cls(
+                name=os.getenv("VISIONGUIDE_NAME", cls.name),
+                version=os.getenv("VISIONGUIDE_VERSION", cls.version),
+                environment=os.getenv("VISIONGUIDE_ENV", cls.environment),
+                log_level=os.getenv("VISIONGUIDE_LOG_LEVEL", cls.log_level).upper(),
+                microphone_device=os.getenv("VISIONGUIDE_MICROPHONE_DEVICE") or None,
+                audio_sample_rate=int(
+                    os.getenv(
+                        "VISIONGUIDE_AUDIO_SAMPLE_RATE", str(cls.audio_sample_rate)
+                    )
+                ),
+                audio_channels=int(
+                    os.getenv("VISIONGUIDE_AUDIO_CHANNELS", str(cls.audio_channels))
+                ),
+                stt_model_size=os.getenv(
+                    "VISIONGUIDE_STT_MODEL_SIZE", cls.stt_model_size
+                ),
+                stt_device=os.getenv("VISIONGUIDE_STT_DEVICE", cls.stt_device).lower(),
+                stt_compute_type=os.getenv(
+                    "VISIONGUIDE_STT_COMPUTE_TYPE", cls.stt_compute_type
+                ).lower(),
+            )
+        except ValueError as error:
+            raise ConfigurationError("invalid numeric speech configuration") from error
         settings.validate()
         return settings
 
@@ -28,3 +53,21 @@ class Settings:
                 raise ConfigurationError(f"{field_name} must not be empty")
         if self.log_level not in {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}:
             raise ConfigurationError(f"unsupported log level: {self.log_level}")
+        if self.audio_sample_rate <= 0:
+            raise ConfigurationError("audio_sample_rate must be positive")
+        if self.audio_channels != 1:
+            raise ConfigurationError("audio_channels must be 1 for speech input")
+        if not self.stt_model_size.strip():
+            raise ConfigurationError("stt_model_size must not be empty")
+        if self.stt_device not in {"auto", "cpu", "cuda"}:
+            raise ConfigurationError(f"unsupported STT device: {self.stt_device}")
+        if self.stt_compute_type not in {
+            "auto",
+            "int8",
+            "int8_float16",
+            "float16",
+            "float32",
+        }:
+            raise ConfigurationError(
+                f"unsupported STT compute type: {self.stt_compute_type}"
+            )
