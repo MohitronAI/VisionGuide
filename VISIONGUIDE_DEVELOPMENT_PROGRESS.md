@@ -27,9 +27,10 @@ Response
 Future Voice Output
 ```
 
-The current implementation covers the camera and several independent vision
-capabilities. Speech input, command routing, decision-making, text-to-speech,
-and continuous end-to-end operation remain future work.
+The current implementation covers the camera, independent vision
+capabilities, speech input, command routing, decision-making, and
+text-to-speech as separate components. Continuous end-to-end operation and
+runtime orchestration remain future work.
 
 ## 2. Development Strategy
 
@@ -57,9 +58,9 @@ The main principles are:
   move to Raspberry Pi or another platform easier.
 
 The environment, software foundation, camera, frame manager, YOLO adapter,
-PaddleOCR adapter, and vision-understanding abstraction are completed.
-Speech-to-text, the complete voice loop, Raspberry Pi integration, and
-continuous operation are future work.
+PaddleOCR adapter, vision-understanding abstraction, and Phase 3 components
+are completed individually. The complete voice loop, Stage 4.1 orchestration,
+Raspberry Pi integration, and continuous operation are future work.
 
 ## 3. Stage 0 — Development Environment
 
@@ -453,6 +454,37 @@ vision-understanding stages.
 - YOLO object-detection adapter
 - PaddleOCR adapter
 - Vision-understanding abstraction and OpenAI adapter
+- Stage 3.1 Speech-to-Text
+- Stage 3.2 Text-to-Speech
+- Stage 3.3 Command Router
+- Stage 3.4 Decision Engine
+- Stage 3.5 Response Engine
+- Stage 3.6 Integration & Orchestration Audit
+
+### Stage 3.6 Audit Result
+
+Stage 3.6 was an architectural, read-only integration audit. The result was
+**READY WITH WARNINGS**.
+
+The audit confirmed that the individual Phase 3 components are complete and
+remain separated by provider-independent boundaries. It also recorded these
+future orchestration observations:
+
+- `SpeechToTextResult.text` must be passed to `CommandRouter.route()`.
+- TTS `AudioData` must be adapted to the current `AudioOutput.play(bytes)`
+  contract.
+- PaddleOCR currently runs in the separately validated WSL2 runtime and has
+  no Windows IPC/service bridge.
+- `STATUS`, `HELLO`, and `EXIT` currently collapse into `NO_ACTION` at the
+  Decision Engine level and need explicit lifecycle handling.
+- A central pipeline/orchestration layer must own lifecycle, capability
+  dispatch, error policy, and cleanup.
+- Integration tests using fakes are required for the future orchestration
+  layer.
+
+These findings are not blockers requiring redesign of the completed Phase 3
+components. Phase 3 is complete as a set of independent components, but it
+is not yet fully integrated end to end.
 
 ### Validated
 
@@ -471,10 +503,9 @@ vision-understanding stages.
 
 ## 11. What Comes Next
 
-Stage 3.1 — Speech-to-Text provides a microphone adapter and converts spoken
-audio into a provider-independent transcription result. Stage 3.3 adds a
-standalone command router that classifies transcript text without executing
-commands:
+Phase 3 provides independently tested components for speech-to-text,
+text-to-speech, command routing, decision-making, and response generation.
+The current component-level flow begins with:
 
 ```text
 Microphone
@@ -490,10 +521,10 @@ Command Router
 Command
 ```
 
-Stage 3.1 is implemented, tested with mocked backends, and validated against
-the laptop microphone and a local faster-whisper model. Stage 3.3 is
-implemented and tested independently; it is not integrated into the
-application lifecycle or the voice loop.
+Stage 3.1 through Stage 3.5 are implemented and tested independently.
+Stage 3.6 audited their integration readiness and recorded a **READY WITH
+WARNINGS** result. The components are not yet integrated into the application
+lifecycle or a complete voice loop.
 
 Later stages may connect:
 
@@ -504,14 +535,14 @@ Later stages may connect:
 - text-to-speech
 - continuous vision
 
-Decision-making, response generation, capability execution, and the complete
-voice loop remain future work.
+Runtime orchestration, capability dispatch, lifecycle handling, error policy,
+cleanup, and the complete voice loop remain future work.
 
 ## 12. Simple Final Summary
 
 VisionGuide started as an empty project. We first created a stable Windows
-development environment, then built the software foundation, then added camera
-input and independent AI vision modules for object detection, OCR, and image
-understanding. Each major component has been tested independently, and the
-project now includes independently tested speech input and command routing.
-The complete voice loop remains future work.
+development environment, then built the software foundation, camera input,
+independent AI vision modules, and the Phase 3 voice components. Each major
+component has been tested independently. Stage 3.6 confirmed that the
+architecture is **READY WITH WARNINGS** for future orchestration; the complete
+voice loop remains future work.

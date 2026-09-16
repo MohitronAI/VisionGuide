@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 3.3 — Command Router
+Stage 3.6 — Integration & Orchestration Audit
 
 ## What is included
 
@@ -34,6 +34,13 @@ playback.
 Stage 3.3 adds a standalone deterministic command router that normalizes
 transcript text and classifies it into shared command types. It does not
 execute commands or connect to hardware or vision capabilities.
+Stage 3.4 adds a deterministic decision engine that maps commands to
+capabilities without executing them. Stage 3.5 adds a provider-independent
+response engine that converts capability results into the shared `Response`
+model. Stage 3.6 completes a read-only integration and orchestration audit.
+The audit result is **READY WITH WARNINGS**: the individual Phase 3
+components are complete, but the runtime orchestration connecting them is
+not yet implemented.
 
 ## Architecture path
 
@@ -236,8 +243,38 @@ The SAPI adapter is Windows-specific and offline. No cloud API or neural TTS
 model is required. Future platforms should provide another `TextToSpeech`
 provider and keep using the independent `AudioOutput` boundary.
 
+## Phase 3 status
+
+The following Phase 3 components are complete and independently tested:
+
+- Stage 3.1 — Speech-to-Text
+- Stage 3.2 — Text-to-Speech
+- Stage 3.3 — Command Router
+- Stage 3.4 — Decision Engine
+- Stage 3.5 — Response Engine
+- Stage 3.6 — Integration & Orchestration Audit
+
+Stage 3.6 was an architectural, read-only audit. Its result is **READY WITH
+WARNINGS**. The audit identified the following future orchestration concerns:
+
+- `SpeechToTextResult.text` must be passed to `CommandRouter.route()`.
+- TTS `AudioData` must be adapted to the current `AudioOutput.play(bytes)`
+  contract.
+- PaddleOCR currently runs in the separately validated WSL2 runtime and has
+  no Windows IPC/service bridge.
+- `STATUS`, `HELLO`, and `EXIT` currently collapse into `NO_ACTION` in the
+  Decision Engine and need explicit lifecycle handling.
+- A central pipeline/orchestration layer must eventually own lifecycle,
+  capability dispatch, error policy, and cleanup.
+- Integration tests using fakes are required for that future orchestration
+  layer.
+
+These are not blockers requiring redesign of the completed Phase 3
+components. The individual components are complete; the runtime orchestration
+connecting them is not yet complete.
+
 ## Intentionally not implemented
 
 This stage does not include continuous vision, WSL2 IPC/service integration,
-application lifecycle integration, command execution, response generation, or
-other future voice-loop stages.
+application lifecycle integration, command execution, or the runtime
+orchestration connecting the completed Phase 3 components.
