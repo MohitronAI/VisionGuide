@@ -1,4 +1,4 @@
-"""Speech input adapters."""
+"""Speech adapters."""
 
 from .faster_whisper_engine import (
     FasterWhisperError,
@@ -7,6 +7,13 @@ from .faster_whisper_engine import (
     STTBackendError,
     STTTranscriptionError,
 )
+from .windows_sapi_engine import (
+    TTSAudioFormatError,
+    TTSBackendError,
+    TTSInputError,
+    TextToSpeechError,
+    WindowsSAPITextToSpeech,
+)
 
 __all__ = [
     "FasterWhisperError",
@@ -14,4 +21,9 @@ __all__ = [
     "STTAudioFormatError",
     "STTBackendError",
     "STTTranscriptionError",
+    "TTSAudioFormatError",
+    "TTSBackendError",
+    "TTSInputError",
+    "TextToSpeechError",
+    "WindowsSAPITextToSpeech",
 ]

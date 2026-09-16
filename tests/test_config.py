@@ -42,6 +42,16 @@ class ConfigurationTest(unittest.TestCase):
         with self.assertRaises(ConfigurationError):
             Settings(name="  ").validate()
 
+    def test_tts_voice_environment_override_loads(self):
+        with patch.dict(os.environ, {"VISIONGUIDE_TTS_VOICE": "Test Voice"}):
+            settings = Settings.load()
+
+        self.assertEqual(settings.tts_voice, "Test Voice")
+
+    def test_blank_tts_voice_raises_configuration_error(self):
+        with self.assertRaises(ConfigurationError):
+            Settings(tts_voice="  ").validate()
+
 
 if __name__ == "__main__":
     unittest.main()

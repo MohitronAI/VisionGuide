@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 3.1 — Speech-to-Text
+Stage 3.2 — Text-to-Speech
 
 ## What is included
 
@@ -28,6 +28,9 @@ VisionGuide results without exposing PaddleOCR objects to the core.
 Stage 3.1 adds a provider-independent speech input pipeline with a
 sounddevice-backed laptop microphone adapter and a reusable faster-whisper
 adapter.
+Stage 3.2 adds a provider-independent text-to-speech contract and an offline
+Windows SAPI adapter that returns mono 16-bit PCM audio without owning speaker
+playback.
 
 ## Architecture path
 
@@ -207,7 +210,30 @@ Run the real microphone and local transcription check from the repository root:
 D:/VisionGuide_V1/.venv/Scripts/python.exe -m scripts.test_microphone_stt
 ```
 
+## Text-to-speech
+
+Stage 3.2 uses the built-in Windows SAPI speech engine through
+`WindowsSAPITextToSpeech`. The provider converts synthesized speech into the
+shared `AudioData` model. Speaker playback remains a separate `AudioOutput`
+responsibility; the manual check uses the existing `sounddevice` dependency to
+play the generated PCM through the default Windows output device.
+
+Run the Windows SAPI and laptop-speaker smoke test from the repository root:
+
+```powershell
+D:/VisionGuide_V1/.venv/Scripts/python.exe -m scripts.test_text_to_speech
+```
+
+The command requires Windows PowerShell and a functioning Windows SAPI
+installation. It reports when the playback API completes, but audibility still
+requires manual confirmation. An optional SAPI voice can be configured with
+`VISIONGUIDE_TTS_VOICE`; the value must match an installed Windows voice.
+
+The SAPI adapter is Windows-specific and offline. No cloud API or neural TTS
+model is required. Future platforms should provide another `TextToSpeech`
+provider and keep using the independent `AudioOutput` boundary.
+
 ## Intentionally not implemented
 
 This stage does not include continuous vision, WSL2 IPC/service integration,
-text-to-speech, command routing, or other future voice-loop stages.
+command routing, response generation, or other future voice-loop stages.

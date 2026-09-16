@@ -5,6 +5,7 @@ from .camera import Camera
 from .microphone import Microphone
 from .ocr import OCR
 from .speech_to_text import SpeechToText
+from .text_to_speech import TextToSpeech
 from .vision import VisionUnderstanding
 
 __all__ = [
@@ -13,5 +14,6 @@ __all__ = [
     "Microphone",
     "OCR",
     "SpeechToText",
+    "TextToSpeech",
     "VisionUnderstanding",
 ]

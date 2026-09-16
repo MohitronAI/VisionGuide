@@ -16,6 +16,7 @@ class Settings:
     stt_model_size: str = "base.en"
     stt_device: str = "auto"
     stt_compute_type: str = "auto"
+    tts_voice: str | None = None
 
     @classmethod
     def load(cls) -> "Settings":
@@ -41,6 +42,7 @@ class Settings:
                 stt_compute_type=os.getenv(
                     "VISIONGUIDE_STT_COMPUTE_TYPE", cls.stt_compute_type
                 ).lower(),
+                tts_voice=os.getenv("VISIONGUIDE_TTS_VOICE") or None,
             )
         except ValueError as error:
             raise ConfigurationError("invalid numeric speech configuration") from error
@@ -71,3 +73,5 @@ class Settings:
             raise ConfigurationError(
                 f"unsupported STT compute type: {self.stt_compute_type}"
             )
+        if self.tts_voice is not None and not self.tts_voice.strip():
+            raise ConfigurationError("tts_voice must not be blank")
