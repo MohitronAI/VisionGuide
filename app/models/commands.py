@@ -7,6 +7,9 @@ class CommandType(Enum):
     STATUS = "status"
     HELLO = "hello"
     EXIT = "exit"
+    OBJECT_QUERY = "object_query"
+    READ_TEXT = "read_text"
+    VISION_QUESTION = "vision_question"
 
 
 @dataclass(frozen=True)

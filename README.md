@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 3.2 — Text-to-Speech
+Stage 3.3 — Command Router
 
 ## What is included
 
@@ -31,6 +31,9 @@ adapter.
 Stage 3.2 adds a provider-independent text-to-speech contract and an offline
 Windows SAPI adapter that returns mono 16-bit PCM audio without owning speaker
 playback.
+Stage 3.3 adds a standalone deterministic command router that normalizes
+transcript text and classifies it into shared command types. It does not
+execute commands or connect to hardware or vision capabilities.
 
 ## Architecture path
 
@@ -236,4 +239,5 @@ provider and keep using the independent `AudioOutput` boundary.
 ## Intentionally not implemented
 
 This stage does not include continuous vision, WSL2 IPC/service integration,
-command routing, response generation, or other future voice-loop stages.
+application lifecycle integration, command execution, response generation, or
+other future voice-loop stages.

@@ -472,7 +472,9 @@ vision-understanding stages.
 ## 11. What Comes Next
 
 Stage 3.1 — Speech-to-Text provides a microphone adapter and converts spoken
-audio into a provider-independent transcription result:
+audio into a provider-independent transcription result. Stage 3.3 adds a
+standalone command router that classifies transcript text without executing
+commands:
 
 ```text
 Microphone
@@ -481,14 +483,19 @@ Audio
    ↓
 Speech-to-Text
    ↓
-Text Command
+Transcript
+   ↓
+Command Router
+   ↓
+Command
 ```
 
 Stage 3.1 is implemented, tested with mocked backends, and validated against
-the laptop microphone and a local faster-whisper model. Command routing and
-the complete voice loop remain future work.
+the laptop microphone and a local faster-whisper model. Stage 3.3 is
+implemented and tested independently; it is not integrated into the
+application lifecycle or the voice loop.
 
-After speech-to-text, later stages may connect:
+Later stages may connect:
 
 - speech-to-text
 - command routing
@@ -497,8 +504,8 @@ After speech-to-text, later stages may connect:
 - text-to-speech
 - continuous vision
 
-Those are future stages, not completed functionality in the current
-checkpoint.
+Decision-making, response generation, capability execution, and the complete
+voice loop remain future work.
 
 ## 12. Simple Final Summary
 
@@ -506,5 +513,5 @@ VisionGuide started as an empty project. We first created a stable Windows
 development environment, then built the software foundation, then added camera
 input and independent AI vision modules for object detection, OCR, and image
 understanding. Each major component has been tested independently, and the
-project currently has 74/74 automated tests passing. Speech input is now
-implemented; command routing and the complete voice loop remain future work.
+project now includes independently tested speech input and command routing.
+The complete voice loop remains future work.
