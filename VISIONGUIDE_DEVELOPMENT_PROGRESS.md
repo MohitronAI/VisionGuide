@@ -521,28 +521,21 @@ Command Router
 Command
 ```
 
-Stage 3.1 through Stage 3.5 are implemented and tested independently.
-Stage 3.6 audited their integration readiness and recorded a **READY WITH
-WARNINGS** result. The components are not yet integrated into the application
-lifecycle or a complete voice loop.
+Stage 3.1 through Stage 3.6 are implemented. Stage 4.1 adds the
+provider-independent `VisionGuidePipeline` and integrates one-request
+processing into the application lifecycle. Fake integration tests cover the
+object, OCR, and vision-question paths, lifecycle commands, errors, cleanup,
+and the required data boundaries.
 
-Later stages may connect:
-
-- speech-to-text
-- command routing
-- a decision engine
-- a response engine
-- text-to-speech
-- continuous vision
-
-Runtime orchestration, capability dispatch, lifecycle handling, error policy,
-cleanup, and the complete voice loop remain future work.
+PaddleOCR remains architecturally supported but unavailable in the Windows
+runtime because its validated provider remains isolated in WSL2. Continuous
+vision and later recovery/prioritization work remain future stages.
 
 ## 12. Simple Final Summary
 
 VisionGuide started as an empty project. We first created a stable Windows
 development environment, then built the software foundation, camera input,
-independent AI vision modules, and the Phase 3 voice components. Each major
-component has been tested independently. Stage 3.6 confirmed that the
-architecture is **READY WITH WARNINGS** for future orchestration; the complete
-voice loop remains future work.
+independent AI vision modules, and the Phase 3 voice components. Stage 4.1 now
+connects those components for one-request processing with injected providers
+and deterministic integration tests. OCR remains unavailable in the Windows
+runtime, and continuous vision remains future work.

@@ -1,0 +1,228 @@
+"""One-request orchestration for the Question-Based VisionGuide runtime."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import logging
+from typing import Protocol
+
+from app.command_router import CommandRouter
+from app.decision_engine import DecisionEngine
+from app.models import (
+    AudioData,
+    CapabilityType,
+    CommandType,
+    ExecutionDecision,
+    Response,
+    ResponseType,
+)
+from app.platform.interfaces import (
+    AudioOutput,
+    Microphone,
+    OCR,
+    SpeechToText,
+    TextToSpeech,
+    VisionUnderstanding,
+)
+from app.response_engine import ResponseEngine
+from app.vision.frame_manager import FrameManager
+
+LOGGER = logging.getLogger("visionguide.pipeline")
+
+
+class ObjectDetection(Protocol):
+    def detect(self, frame: object) -> list[object]:
+        ...
+
+
+@dataclass(frozen=True)
+class PipelineResult:
+    response: Response
+    should_exit: bool = False
+
+
+class VisionGuidePipeline:
+    """Coordinate exactly one voice request at a time."""
+
+    def __init__(
+        self,
+        microphone: Microphone,
+        speech_to_text: SpeechToText,
+        command_router: CommandRouter,
+        decision_engine: DecisionEngine,
+        frame_manager: FrameManager,
+        object_detector: ObjectDetection,
+        response_engine: ResponseEngine,
+        text_to_speech: TextToSpeech,
+        audio_output: AudioOutput,
+        ocr: OCR | None = None,
+        vision_understanding: VisionUnderstanding | None = None,
+    ) -> None:
+        self.microphone = microphone
+        self.speech_to_text = speech_to_text
+        self.command_router = command_router
+        self.decision_engine = decision_engine
+        self.frame_manager = frame_manager
+        self.object_detector = object_detector
+        self.ocr = ocr
+        self.vision_understanding = vision_understanding
+        self.response_engine = response_engine
+        self.text_to_speech = text_to_speech
+        self.audio_output = audio_output
+        self._started = False
+        self._camera_started = False
+
+    def start(self) -> None:
+        """Start request-loop resources; the camera remains lazy."""
+        if self._started:
+            return
+        self.microphone.start()
+        try:
+            self.audio_output.start()
+        except Exception:
+            self._stop_quietly(self.microphone, "microphone")
+            raise
+        self._started = True
+
+    def process_once(self) -> PipelineResult:
+        """Capture, process, and optionally speak one user request."""
+        try:
+            audio = self.microphone.capture_audio()
+            transcript = self.speech_to_text.transcribe(audio)
+            command = self.command_router.route(transcript.text)
+            decision = self.decision_engine.decide(command)
+
+            if command.action in {
+                CommandType.STATUS,
+                CommandType.HELLO,
+                CommandType.EXIT,
+            }:
+                response = self._lifecycle_response(command.action)
+                self._speak(response)
+                return PipelineResult(response, command.action is CommandType.EXIT)
+
+            if command.action is CommandType.UNKNOWN:
+                response = self.response_engine.respond(decision)
+                self._speak(response)
+                return PipelineResult(response)
+
+            response = self._process_capability(decision)
+            self._speak(response)
+            return PipelineResult(response)
+        except Exception as error:
+            LOGGER.exception("request processing failed")
+            response = self._safe_request_error(error)
+            self._speak(response)
+            return PipelineResult(response)
+
+    def run(self) -> None:
+        """Process requests until an EXIT command is received."""
+        self.start()
+        try:
+            while True:
+                result = self.process_once()
+                if result.should_exit:
+                    return
+        finally:
+            self.close()
+
+    def close(self) -> None:
+        """Release all owned resources, attempting each cleanup independently."""
+        self._stop_quietly(self.microphone, "microphone")
+        if self._camera_started:
+            self._stop_quietly(self.frame_manager, "camera")
+            self._camera_started = False
+        self._stop_quietly(self.audio_output, "audio output")
+        self._started = False
+
+    def _process_capability(self, decision: ExecutionDecision) -> Response:
+        if not decision.requires_frame:
+            return self.response_engine.respond(decision)
+        if decision.capability is CapabilityType.OCR and self.ocr is None:
+            LOGGER.warning("OCR capability is unavailable in this runtime")
+            return self._ocr_unavailable()
+
+        try:
+            self._start_camera()
+            frame = self.frame_manager.capture_frame()
+        except Exception as error:
+            LOGGER.exception("frame acquisition failed")
+            return self.response_engine.respond(decision, error=error)
+
+        try:
+            result = self._dispatch(decision, frame)
+        except Exception as error:
+            LOGGER.exception("capability execution failed")
+            return self.response_engine.respond(decision, error=error)
+        return self.response_engine.respond(decision, result=result)
+
+    def _dispatch(self, decision: ExecutionDecision, frame: object) -> object:
+        if decision.capability is CapabilityType.OBJECT_DETECTION:
+            return self.object_detector.detect(frame)
+        if decision.capability is CapabilityType.OCR:
+            if self.ocr is None:
+                raise RuntimeError("OCR is unavailable in this runtime")
+            return self.ocr.recognize(frame)
+        if decision.capability is CapabilityType.VISION_QUESTION:
+            if self.vision_understanding is None:
+                raise RuntimeError("vision understanding is unavailable")
+            if not decision.question or not decision.question.strip():
+                raise ValueError("vision question is required")
+            return self.vision_understanding.analyze(frame, decision.question)
+        LOGGER.error("unsupported capability: %s", decision.capability)
+        raise RuntimeError("requested capability is unavailable")
+
+    @staticmethod
+    def _ocr_unavailable() -> Response:
+        return Response(
+            text="Text reading is not available in this runtime.",
+            response_type=ResponseType.ERROR,
+            metadata={"capability": CapabilityType.OCR.value, "available": False},
+        )
+
+    def _start_camera(self) -> None:
+        if self._camera_started:
+            return
+        self.frame_manager.start()
+        self._camera_started = True
+
+    def _speak(self, response: Response) -> None:
+        try:
+            audio = self.text_to_speech.synthesize(response.text)
+            if not isinstance(audio, AudioData):
+                raise TypeError("text-to-speech must return AudioData")
+            set_format = getattr(self.audio_output, "set_format", None)
+            if callable(set_format):
+                set_format(audio.sample_rate, audio.channels)
+            self.audio_output.play(audio.samples)
+        except Exception:
+            LOGGER.exception("response speech or playback failed")
+
+    @staticmethod
+    def _lifecycle_response(action: CommandType) -> Response:
+        messages = {
+            CommandType.STATUS: "VisionGuide is running.",
+            CommandType.HELLO: "VisionGuide is ready.",
+            CommandType.EXIT: "VisionGuide is ready to stop.",
+        }
+        return Response(
+            text=messages[action],
+            response_type=ResponseType.STATUS if action is CommandType.STATUS else ResponseType.INFO,
+            metadata={"command": action.value},
+        )
+
+    @staticmethod
+    def _safe_request_error(error: BaseException) -> Response:
+        LOGGER.error("request failure type: %s", type(error).__name__)
+        return Response(
+            text="I couldn't process that request right now.",
+            response_type=ResponseType.ERROR,
+            metadata={"stage": "request"},
+        )
+
+    @staticmethod
+    def _stop_quietly(resource: object, name: str) -> None:
+        try:
+            resource.stop()
+        except Exception:
+            LOGGER.exception("failed to stop %s", name)

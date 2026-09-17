@@ -1,5 +1,6 @@
 """Laptop-specific platform adapters."""
 
+from .audio import LaptopAudioOutput
 from .camera import (
     CameraCaptureError,
     CameraError,
@@ -14,6 +15,7 @@ from .microphone import (
 )
 
 __all__ = [
+    "LaptopAudioOutput",
     "CameraCaptureError",
     "CameraError",
     "CameraNotStartedError",

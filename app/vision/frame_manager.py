@@ -27,6 +27,14 @@ class FrameManager:
         self._recent_frames.append(frame)
         return frame
 
+    def start(self) -> None:
+        """Start the injected camera when frame acquisition is needed."""
+        self._camera.start()
+
+    def stop(self) -> None:
+        """Stop the injected camera and release platform resources."""
+        self._camera.stop()
+
     def get_latest_frame(self) -> Frame | None:
         """Return the most recently captured frame, if any."""
         return self._latest_frame

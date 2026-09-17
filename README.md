@@ -183,7 +183,16 @@ From the project root:
 python main.py
 ```
 
-Enter `status`, `hello`, or `quit`. Unknown commands are reported safely.
+The Stage 4.1 runtime captures one spoken request at a time and routes it
+through speech-to-text, command routing, decision-making, the selected vision
+capability, response generation, text-to-speech, and speaker playback. Say
+`status`, `hello`, or `exit` for lifecycle commands. Unknown requests are
+reported safely.
+
+Object detection uses the injected YOLO model. Vision questions require
+`VISION_API_KEY`; without it, the runtime reports that vision understanding is
+unavailable. OCR remains an injected capability only: PaddleOCR is validated
+in the separate WSL2 environment and is not available in the Windows runtime.
 
 ## Configuration
 
@@ -254,27 +263,17 @@ The following Phase 3 components are complete and independently tested:
 - Stage 3.5 — Response Engine
 - Stage 3.6 — Integration & Orchestration Audit
 
-Stage 3.6 was an architectural, read-only audit. Its result is **READY WITH
-WARNINGS**. The audit identified the following future orchestration concerns:
+Stage 3.6 was an architectural, read-only audit. Stage 4.1 now implements the
+approved one-request orchestration while retaining the provider-independent
+boundaries. The following limitations remain:
 
-- `SpeechToTextResult.text` must be passed to `CommandRouter.route()`.
-- TTS `AudioData` must be adapted to the current `AudioOutput.play(bytes)`
-  contract.
 - PaddleOCR currently runs in the separately validated WSL2 runtime and has
   no Windows IPC/service bridge.
-- `STATUS`, `HELLO`, and `EXIT` currently collapse into `NO_ACTION` in the
-  Decision Engine and need explicit lifecycle handling.
-- A central pipeline/orchestration layer must eventually own lifecycle,
-  capability dispatch, error policy, and cleanup.
-- Integration tests using fakes are required for that future orchestration
-  layer.
-
-These are not blockers requiring redesign of the completed Phase 3
-components. The individual components are complete; the runtime orchestration
-connecting them is not yet complete.
+- Real OpenAI vision requests require `VISION_API_KEY`.
+- Stage 4.1 processes one request at a time; continuous vision is not included.
 
 ## Intentionally not implemented
 
 This stage does not include continuous vision, WSL2 IPC/service integration,
-application lifecycle integration, command execution, or the runtime
-orchestration connecting the completed Phase 3 components.
+intelligent prioritization, advanced recovery, Raspberry Pi/mobile support,
+Bluetooth audio, or other Stage 4.2 functionality.
