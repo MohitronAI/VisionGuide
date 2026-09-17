@@ -1,4 +1,5 @@
 import os
+import math
 from dataclasses import dataclass
 
 from app.utils.validation import ConfigurationError
@@ -17,6 +18,9 @@ class Settings:
     stt_device: str = "auto"
     stt_compute_type: str = "auto"
     tts_voice: str | None = None
+    continuous_vision_enabled: bool = False
+    continuous_vision_interval_seconds: float = 0.5
+    continuous_duplicate_window_seconds: float = 3.0
 
     @classmethod
     def load(cls) -> "Settings":
@@ -43,6 +47,21 @@ class Settings:
                     "VISIONGUIDE_STT_COMPUTE_TYPE", cls.stt_compute_type
                 ).lower(),
                 tts_voice=os.getenv("VISIONGUIDE_TTS_VOICE") or None,
+                continuous_vision_enabled=cls._parse_bool(
+                    os.getenv("VISIONGUIDE_CONTINUOUS_VISION_ENABLED", "false")
+                ),
+                continuous_vision_interval_seconds=float(
+                    os.getenv(
+                        "VISIONGUIDE_CONTINUOUS_VISION_INTERVAL_SECONDS",
+                        str(cls.continuous_vision_interval_seconds),
+                    )
+                ),
+                continuous_duplicate_window_seconds=float(
+                    os.getenv(
+                        "VISIONGUIDE_CONTINUOUS_DUPLICATE_WINDOW_SECONDS",
+                        str(cls.continuous_duplicate_window_seconds),
+                    )
+                ),
             )
         except ValueError as error:
             raise ConfigurationError("invalid numeric speech configuration") from error
@@ -75,3 +94,24 @@ class Settings:
             )
         if self.tts_voice is not None and not self.tts_voice.strip():
             raise ConfigurationError("tts_voice must not be blank")
+        if not math.isfinite(self.continuous_vision_interval_seconds) or (
+            self.continuous_vision_interval_seconds <= 0
+        ):
+            raise ConfigurationError(
+                "continuous_vision_interval_seconds must be positive"
+            )
+        if not math.isfinite(self.continuous_duplicate_window_seconds) or (
+            self.continuous_duplicate_window_seconds < 0
+        ):
+            raise ConfigurationError(
+                "continuous_duplicate_window_seconds must be non-negative"
+            )
+
+    @staticmethod
+    def _parse_bool(value: str) -> bool:
+        normalized = value.strip().lower()
+        if normalized in {"1", "true", "yes", "on"}:
+            return True
+        if normalized in {"0", "false", "no", "off"}:
+            return False
+        raise ValueError("invalid boolean configuration")

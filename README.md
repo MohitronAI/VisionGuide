@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 3.6 — Integration & Orchestration Audit
+Stage 4.2 — Continuous Vision
 
 ## What is included
 
@@ -194,6 +194,14 @@ Object detection uses the injected YOLO model. Vision questions require
 unavailable. OCR remains an injected capability only: PaddleOCR is validated
 in the separate WSL2 environment and is not available in the Windows runtime.
 
+Continuous vision is opt-in with
+`VISIONGUIDE_CONTINUOUS_VISION_ENABLED=true`. It processes object detection
+only, at the configured interval (default `0.5` seconds), and suppresses
+unchanged label-count detections for the configured duplicate window (default
+`3.0` seconds). OCR and vision questions remain request-driven. Continuous
+mode runs synchronously and does not listen for microphone questions at the
+same time.
+
 ## Configuration
 
 Runtime configuration is loaded by `app/config/settings.py`. The defaults are
@@ -263,17 +271,18 @@ The following Phase 3 components are complete and independently tested:
 - Stage 3.5 — Response Engine
 - Stage 3.6 — Integration & Orchestration Audit
 
-Stage 3.6 was an architectural, read-only audit. Stage 4.1 now implements the
+Stage 3.6 was an architectural, read-only audit. Stage 4.1 implemented the
 approved one-request orchestration while retaining the provider-independent
-boundaries. The following limitations remain:
+boundaries. Stage 4.2 adds opt-in synchronous continuous object detection. The
+following limitations remain:
 
 - PaddleOCR currently runs in the separately validated WSL2 runtime and has
   no Windows IPC/service bridge.
 - Real OpenAI vision requests require `VISION_API_KEY`.
-- Stage 4.1 processes one request at a time; continuous vision is not included.
+- Continuous mode does not simultaneously process microphone requests.
 
 ## Intentionally not implemented
 
-This stage does not include continuous vision, WSL2 IPC/service integration,
-intelligent prioritization, advanced recovery, Raspberry Pi/mobile support,
-Bluetooth audio, or other Stage 4.2 functionality.
+This stage does not include WSL2 IPC/service integration, intelligent
+prioritization, advanced recovery, Raspberry Pi/mobile support, Bluetooth
+audio, or other Stage 4.3 functionality.

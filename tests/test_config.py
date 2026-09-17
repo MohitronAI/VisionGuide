@@ -48,6 +48,43 @@ class ConfigurationTest(unittest.TestCase):
 
         self.assertEqual(settings.tts_voice, "Test Voice")
 
+    def test_continuous_vision_defaults_are_disabled(self):
+        settings = Settings.load()
+
+        self.assertFalse(settings.continuous_vision_enabled)
+        self.assertEqual(settings.continuous_vision_interval_seconds, 0.5)
+        self.assertEqual(settings.continuous_duplicate_window_seconds, 3.0)
+
+    def test_continuous_vision_configuration_loads(self):
+        with patch.dict(
+            os.environ,
+            {
+                "VISIONGUIDE_CONTINUOUS_VISION_ENABLED": "true",
+                "VISIONGUIDE_CONTINUOUS_VISION_INTERVAL_SECONDS": "1.25",
+                "VISIONGUIDE_CONTINUOUS_DUPLICATE_WINDOW_SECONDS": "4",
+            },
+        ):
+            settings = Settings.load()
+
+        self.assertTrue(settings.continuous_vision_enabled)
+        self.assertEqual(settings.continuous_vision_interval_seconds, 1.25)
+        self.assertEqual(settings.continuous_duplicate_window_seconds, 4.0)
+
+    def test_invalid_continuous_vision_configuration_raises(self):
+        with patch.dict(
+            os.environ,
+            {"VISIONGUIDE_CONTINUOUS_VISION_INTERVAL_SECONDS": "0"},
+        ):
+            with self.assertRaises(ConfigurationError):
+                Settings.load()
+
+        with patch.dict(
+            os.environ,
+            {"VISIONGUIDE_CONTINUOUS_DUPLICATE_WINDOW_SECONDS": "-1"},
+        ):
+            with self.assertRaises(ConfigurationError):
+                Settings.load()
+
     def test_blank_tts_voice_raises_configuration_error(self):
         with self.assertRaises(ConfigurationError):
             Settings(tts_voice="  ").validate()

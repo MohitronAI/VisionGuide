@@ -527,15 +527,20 @@ processing into the application lifecycle. Fake integration tests cover the
 object, OCR, and vision-question paths, lifecycle commands, errors, cleanup,
 and the required data boundaries.
 
-PaddleOCR remains architecturally supported but unavailable in the Windows
-runtime because its validated provider remains isolated in WSL2. Continuous
-vision and later recovery/prioritization work remain future stages.
+Stage 4.2 adds an opt-in synchronous `ContinuousVisionService` for
+rate-limited object detection. It uses deterministic label-count signatures
+and a duplicate-suppression window. OCR and vision questions remain
+request-driven, and continuous mode does not process microphone questions
+simultaneously. PaddleOCR remains architecturally supported but unavailable
+in the Windows runtime because its validated provider remains isolated in
+WSL2. Intelligent prioritization and advanced recovery remain future stages.
 
 ## 12. Simple Final Summary
 
 VisionGuide started as an empty project. We first created a stable Windows
 development environment, then built the software foundation, camera input,
-independent AI vision modules, and the Phase 3 voice components. Stage 4.1 now
-connects those components for one-request processing with injected providers
-and deterministic integration tests. OCR remains unavailable in the Windows
-runtime, and continuous vision remains future work.
+independent AI vision modules, and the Phase 3 voice components. Stage 4.1
+connects those components for one-request processing, and Stage 4.2 adds
+opt-in continuous object detection with injected providers and deterministic
+integration tests. OCR remains unavailable in the Windows runtime, and
+intelligent prioritization remains future work.

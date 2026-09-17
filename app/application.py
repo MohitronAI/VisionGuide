@@ -2,6 +2,7 @@ import logging
 from enum import Enum
 
 from app.config.settings import Settings
+from app.continuous_vision import ContinuousVisionService
 from app.pipeline import PipelineResult, VisionGuidePipeline
 from app.utils.logger import configure_logging
 
@@ -21,9 +22,11 @@ class VisionGuideApplication:
         self,
         config: ApplicationConfig | None = None,
         pipeline: VisionGuidePipeline | None = None,
+        continuous_vision: ContinuousVisionService | None = None,
     ) -> None:
         self.config = config or ApplicationConfig.load()
         self.pipeline = pipeline
+        self.continuous_vision = continuous_vision
         self.state = ApplicationState.STOPPED
 
     def initialize(self) -> None:
@@ -32,10 +35,14 @@ class VisionGuideApplication:
         self.state = ApplicationState.STARTING
         LOGGER.info("%s starting", self.config.name)
         try:
-            if self.pipeline is not None:
+            if self.continuous_vision is not None:
+                self.continuous_vision.start()
+            elif self.pipeline is not None:
                 self.pipeline.start()
         except Exception:
-            if self.pipeline is not None:
+            if self.continuous_vision is not None:
+                self.continuous_vision.stop()
+            elif self.pipeline is not None:
                 self.pipeline.close()
             self.state = ApplicationState.STOPPED
             raise
@@ -72,12 +79,22 @@ class VisionGuideApplication:
             raise RuntimeError("VisionGuide pipeline is not configured")
         return self.pipeline.process_once()
 
+    def run_continuous(self, stop_requested) -> None:
+        """Run the explicitly selected continuous-vision mode."""
+        if self.state is not ApplicationState.RUNNING:
+            raise RuntimeError("VisionGuide is not running")
+        if self.continuous_vision is None:
+            raise RuntimeError("continuous vision is not configured")
+        self.continuous_vision.run(stop_requested)
+
     def shutdown(self) -> None:
         if self.state is not ApplicationState.RUNNING:
             return
         self.state = ApplicationState.STOPPING
         LOGGER.info("%s stopping", self.config.name)
-        if self.pipeline is not None:
+        if self.continuous_vision is not None:
+            self.continuous_vision.stop()
+        elif self.pipeline is not None:
             self.pipeline.close()
         self.state = ApplicationState.STOPPED
         LOGGER.info("%s stopped", self.config.name)

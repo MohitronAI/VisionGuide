@@ -7,6 +7,7 @@ from app.application import (
 )
 from app.config.settings import Settings
 from app.command_router import CommandRouter
+from app.continuous_vision import ContinuousVisionService
 from app.decision_engine import DecisionEngine
 from app.pipeline import VisionGuidePipeline
 from app.platform.laptop import LaptopAudioOutput, LaptopCamera, LaptopMicrophone
@@ -59,7 +60,23 @@ def main() -> int:
     try:
         settings = Settings.load()
         configure_logging(settings.log_level)
-        application = VisionGuideApplication(settings, create_default_pipeline(settings))
+        pipeline = create_default_pipeline(settings)
+        continuous_vision = None
+        if settings.continuous_vision_enabled:
+            continuous_vision = ContinuousVisionService(
+                frame_manager=pipeline.frame_manager,
+                object_detector=pipeline.object_detector,
+                response_engine=pipeline.response_engine,
+                text_to_speech=pipeline.text_to_speech,
+                audio_output=pipeline.audio_output,
+                interval_seconds=settings.continuous_vision_interval_seconds,
+                duplicate_window_seconds=settings.continuous_duplicate_window_seconds,
+            )
+        application = VisionGuideApplication(
+            settings,
+            pipeline,
+            continuous_vision=continuous_vision,
+        )
     except ConfigurationError as error:
         configure_logging()
         logging.getLogger("visionguide").error("configuration error: %s", error)
@@ -71,12 +88,16 @@ def main() -> int:
 
     try:
         application.initialize()
-        print("VisionGuide is ready. Speak a request, or say 'exit'.")
-        while application.state is ApplicationState.RUNNING:
-            result = application.process_once()
-            print(result.response.text)
-            if result.should_exit:
-                break
+        if settings.continuous_vision_enabled:
+            print("VisionGuide continuous vision is running.")
+            application.run_continuous(lambda: False)
+        else:
+            print("VisionGuide is ready. Speak a request, or say 'exit'.")
+            while application.state is ApplicationState.RUNNING:
+                result = application.process_once()
+                print(result.response.text)
+                if result.should_exit:
+                    break
     except Exception as error:
         logging.getLogger("visionguide").error("runtime error: %s", error)
         return 1
