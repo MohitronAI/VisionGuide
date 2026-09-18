@@ -229,6 +229,23 @@ Gray-World correction to captured frames before vision capabilities receive
 them. The original captured frame remains unchanged in the camera/frame
 boundary.
 
+Adaptive listening is an experimental, opt-in microphone mode. Fixed
+three-second capture remains the default. Enable it with
+`VISIONGUIDE_ADAPTIVE_LISTENING_ENABLED=true` and tune:
+
+```text
+VISIONGUIDE_VAD_RMS_THRESHOLD=0.003
+VISIONGUIDE_VAD_ONSET_CHUNKS=3
+VISIONGUIDE_VAD_MIN_DURATION_SECONDS=0.7
+VISIONGUIDE_VAD_TRAILING_SILENCE_SECONDS=0.7
+VISIONGUIDE_VAD_MAX_DURATION_SECONDS=3.0
+```
+
+The trailing-silence value is configurable because the hardware experiments
+did not prove that 700 ms is safe for every natural pause. The hard maximum
+remains enforced. Run `python -m scripts.test_adaptive_microphone` for a
+microphone-only manual check; it does not save raw audio.
+
 ## Configuration
 
 Runtime configuration is loaded by `app/config/settings.py`. The defaults are

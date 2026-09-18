@@ -19,6 +19,12 @@ class Settings:
     stt_compute_type: str = "auto"
     tts_voice: str | None = None
     image_preprocessing_enabled: bool = False
+    adaptive_listening_enabled: bool = False
+    vad_rms_threshold: float = 0.003
+    vad_onset_chunks: int = 3
+    vad_min_duration_seconds: float = 0.7
+    vad_trailing_silence_seconds: float = 0.7
+    vad_max_duration_seconds: float = 3.0
     continuous_vision_enabled: bool = False
     continuous_vision_interval_seconds: float = 0.5
     continuous_duplicate_window_seconds: float = 3.0
@@ -50,6 +56,33 @@ class Settings:
                 tts_voice=os.getenv("VISIONGUIDE_TTS_VOICE") or None,
                 image_preprocessing_enabled=cls._parse_bool(
                     os.getenv("VISIONGUIDE_IMAGE_PREPROCESSING_ENABLED", "false")
+                ),
+                adaptive_listening_enabled=cls._parse_bool(
+                    os.getenv("VISIONGUIDE_ADAPTIVE_LISTENING_ENABLED", "false")
+                ),
+                vad_rms_threshold=float(
+                    os.getenv("VISIONGUIDE_VAD_RMS_THRESHOLD", str(cls.vad_rms_threshold))
+                ),
+                vad_onset_chunks=int(
+                    os.getenv("VISIONGUIDE_VAD_ONSET_CHUNKS", str(cls.vad_onset_chunks))
+                ),
+                vad_min_duration_seconds=float(
+                    os.getenv(
+                        "VISIONGUIDE_VAD_MIN_DURATION_SECONDS",
+                        str(cls.vad_min_duration_seconds),
+                    )
+                ),
+                vad_trailing_silence_seconds=float(
+                    os.getenv(
+                        "VISIONGUIDE_VAD_TRAILING_SILENCE_SECONDS",
+                        str(cls.vad_trailing_silence_seconds),
+                    )
+                ),
+                vad_max_duration_seconds=float(
+                    os.getenv(
+                        "VISIONGUIDE_VAD_MAX_DURATION_SECONDS",
+                        str(cls.vad_max_duration_seconds),
+                    )
                 ),
                 continuous_vision_enabled=cls._parse_bool(
                     os.getenv("VISIONGUIDE_CONTINUOUS_VISION_ENABLED", "false")
@@ -98,6 +131,20 @@ class Settings:
             )
         if self.tts_voice is not None and not self.tts_voice.strip():
             raise ConfigurationError("tts_voice must not be blank")
+        if not math.isfinite(self.vad_rms_threshold) or self.vad_rms_threshold <= 0:
+            raise ConfigurationError("vad_rms_threshold must be positive")
+        if self.vad_onset_chunks < 1:
+            raise ConfigurationError("vad_onset_chunks must be at least 1")
+        if not math.isfinite(self.vad_min_duration_seconds) or self.vad_min_duration_seconds <= 0:
+            raise ConfigurationError("vad_min_duration_seconds must be positive")
+        if not math.isfinite(self.vad_trailing_silence_seconds) or self.vad_trailing_silence_seconds <= 0:
+            raise ConfigurationError("vad_trailing_silence_seconds must be positive")
+        if not math.isfinite(self.vad_max_duration_seconds) or self.vad_max_duration_seconds <= 0:
+            raise ConfigurationError("vad_max_duration_seconds must be positive")
+        if self.vad_min_duration_seconds > self.vad_max_duration_seconds:
+            raise ConfigurationError("vad minimum duration must not exceed maximum duration")
+        if self.vad_trailing_silence_seconds >= self.vad_max_duration_seconds:
+            raise ConfigurationError("vad trailing silence must be less than maximum duration")
         if not math.isfinite(self.continuous_vision_interval_seconds) or (
             self.continuous_vision_interval_seconds <= 0
         ):

@@ -47,6 +47,12 @@ def create_default_pipeline(settings: Settings) -> VisionGuidePipeline:
         device=settings.microphone_device,
         sample_rate=settings.audio_sample_rate,
         channels=settings.audio_channels,
+        adaptive_listening_enabled=settings.adaptive_listening_enabled,
+        vad_rms_threshold=settings.vad_rms_threshold,
+        vad_onset_chunks=settings.vad_onset_chunks,
+        vad_min_duration_seconds=settings.vad_min_duration_seconds,
+        vad_trailing_silence_seconds=settings.vad_trailing_silence_seconds,
+        vad_max_duration_seconds=settings.vad_max_duration_seconds,
     )
     object_detector = ObjectDetector(YOLO("yolo26n.pt"))
     vision_understanding = _create_vision_understanding()

@@ -93,7 +93,15 @@ class VisionGuidePipeline:
         request_started = time.perf_counter()
         try:
             print("Listening...")
-            audio = self.microphone.capture_audio()
+            adaptive_capture = (
+                getattr(self.microphone, "capture_audio_adaptive", None)
+                if getattr(self.microphone, "adaptive_listening_enabled", False)
+                else None
+            )
+            if adaptive_capture is not None:
+                audio = adaptive_capture()
+            else:
+                audio = self.microphone.capture_audio()
             print("Processing...")
             stt_started = time.perf_counter()
             try:

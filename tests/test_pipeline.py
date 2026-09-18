@@ -35,6 +35,25 @@ class FakeMicrophone:
         self.stopped = True
 
 
+class AdaptiveFlaggedMicrophone(FakeMicrophone):
+    adaptive_listening_enabled = False
+
+    def capture_audio_adaptive(self):
+        raise AssertionError("disabled adaptive mode must not use adaptive capture")
+
+
+class EnabledAdaptiveMicrophone(FakeMicrophone):
+    adaptive_listening_enabled = True
+
+    def __init__(self):
+        super().__init__()
+        self.adaptive_calls = 0
+
+    def capture_audio_adaptive(self):
+        self.adaptive_calls += 1
+        return AudioData(b"\0\0", 16000)
+
+
 class FakeSpeechToText:
     def __init__(self, text="What is in front of me?", should_raise=None):
         self.text = text
@@ -189,6 +208,23 @@ class PipelineTest(unittest.TestCase):
             pipeline.process_once()
 
         self.assertEqual(events[:3], ["Listening...", "capture", "Processing..."])
+
+    def test_adaptive_capture_is_not_used_when_disabled(self):
+        pipeline, _, _microphone, *_ = self.make_pipeline(
+            "hello", microphone=AdaptiveFlaggedMicrophone()
+        )
+
+        result = pipeline.process_once()
+
+        self.assertEqual(result.response.text, "VisionGuide is ready.")
+
+    def test_adaptive_capture_is_used_when_enabled(self):
+        microphone = EnabledAdaptiveMicrophone()
+        pipeline, _, _, *_ = self.make_pipeline("hello", microphone=microphone)
+
+        pipeline.process_once()
+
+        self.assertEqual(microphone.adaptive_calls, 1)
 
     def test_ocr_query_end_to_end(self):
         ocr = FakeOCR()

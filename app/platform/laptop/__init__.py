@@ -8,6 +8,7 @@ from .camera import (
     LaptopCamera,
 )
 from .microphone import (
+    AdaptiveRecordingState,
     LaptopMicrophone,
     MicrophoneCaptureError,
     MicrophoneError,
@@ -21,6 +22,7 @@ __all__ = [
     "CameraNotStartedError",
     "LaptopCamera",
     "LaptopMicrophone",
+    "AdaptiveRecordingState",
     "MicrophoneCaptureError",
     "MicrophoneError",
     "MicrophoneNotStartedError",
