@@ -55,6 +55,20 @@ class ConfigurationTest(unittest.TestCase):
         self.assertEqual(settings.continuous_vision_interval_seconds, 0.5)
         self.assertEqual(settings.continuous_duplicate_window_seconds, 3.0)
 
+    def test_image_preprocessing_defaults_to_disabled(self):
+        with patch.dict(os.environ, {}, clear=True):
+            settings = Settings.load()
+
+        self.assertFalse(settings.image_preprocessing_enabled)
+
+    def test_image_preprocessing_environment_override_loads(self):
+        with patch.dict(
+            os.environ, {"VISIONGUIDE_IMAGE_PREPROCESSING_ENABLED": "true"}
+        ):
+            settings = Settings.load()
+
+        self.assertTrue(settings.image_preprocessing_enabled)
+
     def test_continuous_vision_configuration_loads(self):
         with patch.dict(
             os.environ,

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from app.command_router import CommandRouter
 from app.decision_engine import DecisionEngine
@@ -97,6 +98,15 @@ class FakeVision:
         return VisionResult("There is a chair.")
 
 
+class FakeImagePreprocessor:
+    def __init__(self):
+        self.frames = []
+
+    def preprocess(self, frame):
+        self.frames.append(frame)
+        return Frame("processed-frame")
+
+
 class FakeTTS:
     def __init__(self, should_raise=None):
         self.should_raise = should_raise
@@ -130,7 +140,8 @@ class FakeAudioOutput:
 
 class PipelineTest(unittest.TestCase):
     def make_pipeline(self, text, detector=None, ocr=None, vision=None, camera=None,
-                      microphone=None, stt=None, tts=None, output=None):
+                      microphone=None, stt=None, tts=None, output=None,
+                      image_preprocessor=None):
         camera = camera or FakeCamera()
         microphone = microphone or FakeMicrophone()
         stt = stt or FakeSpeechToText(text)
@@ -149,6 +160,7 @@ class PipelineTest(unittest.TestCase):
             output,
             ocr=ocr,
             vision_understanding=vision,
+            image_preprocessor=image_preprocessor,
         )
         pipeline.start()
         return pipeline, camera, microphone, stt, tts, output
@@ -163,6 +175,21 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(camera.capture_calls, 1)
         self.assertEqual(output.audio, [b"\x01\x00\x02\x00"])
 
+    def test_listening_and_processing_indications_surround_capture(self):
+        pipeline, _, microphone, *_ = self.make_pipeline("hello")
+        events = []
+        original_capture = microphone.capture_audio
+
+        def capture_audio():
+            events.append("capture")
+            return original_capture()
+
+        microphone.capture_audio = capture_audio
+        with patch("builtins.print", side_effect=lambda message: events.append(message)):
+            pipeline.process_once()
+
+        self.assertEqual(events[:3], ["Listening...", "capture", "Processing..."])
+
     def test_ocr_query_end_to_end(self):
         ocr = FakeOCR()
         pipeline, camera, *_ = self.make_pipeline("Read this", ocr=ocr)
@@ -172,6 +199,21 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(result.response.text, "I read: STOP.")
         self.assertEqual(camera.capture_calls, 1)
         self.assertEqual(len(ocr.frames), 1)
+
+    def test_optional_preprocessor_receives_raw_frame_before_detection(self):
+        preprocessor = FakeImagePreprocessor()
+        detector = FakeDetector()
+        pipeline, _, *_ = self.make_pipeline(
+            "What is in front of me?",
+            detector=detector,
+            image_preprocessor=preprocessor,
+        )
+
+        pipeline.process_once()
+
+        self.assertEqual(len(preprocessor.frames), 1)
+        self.assertEqual(preprocessor.frames[0].frame_id, "test-frame")
+        self.assertEqual(detector.frames[0].frame_id, "processed-frame")
 
     def test_vision_question_is_forwarded_unchanged(self):
         vision = FakeVision()

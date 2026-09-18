@@ -1,5 +1,6 @@
 import unittest
 from unittest.mock import Mock
+from unittest.mock import patch
 
 import numpy as np
 
@@ -60,6 +61,38 @@ class MicrophoneTest(unittest.TestCase):
         self.backend.rec.assert_called_once()
         self.backend.wait.assert_called_once()
 
+    def test_capture_logs_deterministic_levels_and_timing(self):
+        self.backend.rec.return_value = np.array([[0.5], [-0.5], [0.0]], dtype=np.float32)
+        microphone = LaptopMicrophone(
+            device="USB Mic", sample_rate=16000, capture_backend=self.backend
+        )
+
+        microphone.start()
+        with patch(
+            "app.platform.laptop.microphone.perf_counter",
+            side_effect=[10.0, 10.5],
+        ), patch("app.platform.laptop.microphone.LOGGER") as logger:
+            microphone.capture_audio(3 / 16000)
+
+        messages = [call.args[0] for call in logger.info.call_args_list]
+        self.assertIn("microphone capture started: expected_duration=%.3fs, frames=%s", messages)
+        completion = logger.info.call_args_list[-1].args
+        self.assertAlmostEqual(completion[1], 0.5)
+        self.assertAlmostEqual(completion[3], np.sqrt((0.5**2 + 0.5**2) / 3))
+        self.assertAlmostEqual(completion[4], 0.5)
+        self.assertFalse(completion[5])
+
+    def test_silent_capture_logs_low_or_silent_without_rejecting(self):
+        self.backend.rec.return_value = np.zeros((3, 1), dtype=np.float32)
+        microphone = LaptopMicrophone(capture_backend=self.backend)
+
+        microphone.start()
+        with patch("app.platform.laptop.microphone.LOGGER") as logger:
+            audio = microphone.capture_audio(3 / 16000)
+
+        self.assertEqual(audio.samples, b"\0\0" * 3)
+        self.assertTrue(logger.info.call_args_list[-1].args[-1])
+
     def test_default_device_is_selected(self):
         microphone = LaptopMicrophone(capture_backend=self.backend)
 
@@ -110,6 +143,16 @@ class FasterWhisperTest(unittest.TestCase):
             "tiny.en", device="cpu", compute_type="int8"
         )
         self.assertEqual(result, SpeechToTextResult("hello world", "en"))
+
+    def test_successful_transcription_is_logged(self):
+        adapter = FasterWhisperSTTAdapter(model_factory=self.factory)
+
+        with patch("app.speech.faster_whisper_engine.LOGGER") as logger:
+            adapter.transcribe(self.audio)
+
+        logger.info.assert_called_once_with(
+            "STT transcription completed: text=%r", "hello world"
+        )
 
     def test_invalid_audio_raises(self):
         adapter = FasterWhisperSTTAdapter(model_factory=self.factory)

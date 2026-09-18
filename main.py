@@ -15,7 +15,26 @@ from app.response_engine import ResponseEngine
 from app.speech import FasterWhisperSTTAdapter, WindowsSAPITextToSpeech
 from app.utils.logger import configure_logging
 from app.utils.validation import ConfigurationError
-from app.vision import FrameManager, ObjectDetector, OpenAIVisionAdapter
+from app.vision import (
+    FrameManager,
+    GeminiVisionAdapter,
+    MildGrayWorldPreprocessor,
+    ObjectDetector,
+    OpenAIVisionAdapter,
+)
+
+
+def _create_vision_understanding():
+    provider = os.getenv("VISION_PROVIDER", "openai").strip().lower()
+    if provider == "openai":
+        if os.getenv("VISION_API_KEY"):
+            return OpenAIVisionAdapter()
+        return None
+    if provider == "gemini":
+        return GeminiVisionAdapter()
+    raise ConfigurationError(
+        f"unsupported VISION_PROVIDER: {provider!r}; expected 'openai' or 'gemini'"
+    )
 
 
 def create_default_pipeline(settings: Settings) -> VisionGuidePipeline:
@@ -30,9 +49,7 @@ def create_default_pipeline(settings: Settings) -> VisionGuidePipeline:
         channels=settings.audio_channels,
     )
     object_detector = ObjectDetector(YOLO("yolo26n.pt"))
-    vision_understanding = None
-    if os.getenv("VISION_API_KEY"):
-        vision_understanding = OpenAIVisionAdapter()
+    vision_understanding = _create_vision_understanding()
 
     return VisionGuidePipeline(
         microphone=microphone,
@@ -47,6 +64,11 @@ def create_default_pipeline(settings: Settings) -> VisionGuidePipeline:
         object_detector=object_detector,
         ocr=None,
         vision_understanding=vision_understanding,
+        image_preprocessor=(
+            MildGrayWorldPreprocessor()
+            if settings.image_preprocessing_enabled
+            else None
+        ),
         response_engine=ResponseEngine(),
         text_to_speech=WindowsSAPITextToSpeech(voice=settings.tts_voice),
         audio_output=LaptopAudioOutput(
@@ -98,6 +120,9 @@ def main() -> int:
                 print(result.response.text)
                 if result.should_exit:
                     break
+    except KeyboardInterrupt:
+        logging.getLogger("visionguide").info("interrupt received; shutting down")
+        return 130
     except Exception as error:
         logging.getLogger("visionguide").error("runtime error: %s", error)
         return 1

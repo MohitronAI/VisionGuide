@@ -25,6 +25,9 @@ class CommandRouter:
     }
     _OBJECT_QUERY_PHRASES = {
         "what is in front of me",
+        "what's in front of me",
+        "what can you see",
+        "what do you see",
         "what objects are around me",
         "what objects are nearby",
         "what do you see around me",

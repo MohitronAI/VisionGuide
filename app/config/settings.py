@@ -18,6 +18,7 @@ class Settings:
     stt_device: str = "auto"
     stt_compute_type: str = "auto"
     tts_voice: str | None = None
+    image_preprocessing_enabled: bool = False
     continuous_vision_enabled: bool = False
     continuous_vision_interval_seconds: float = 0.5
     continuous_duplicate_window_seconds: float = 3.0
@@ -47,6 +48,9 @@ class Settings:
                     "VISIONGUIDE_STT_COMPUTE_TYPE", cls.stt_compute_type
                 ).lower(),
                 tts_voice=os.getenv("VISIONGUIDE_TTS_VOICE") or None,
+                image_preprocessing_enabled=cls._parse_bool(
+                    os.getenv("VISIONGUIDE_IMAGE_PREPROCESSING_ENABLED", "false")
+                ),
                 continuous_vision_enabled=cls._parse_bool(
                     os.getenv("VISIONGUIDE_CONTINUOUS_VISION_ENABLED", "false")
                 ),

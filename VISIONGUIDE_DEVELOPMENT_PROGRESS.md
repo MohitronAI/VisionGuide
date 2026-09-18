@@ -1,5 +1,34 @@
 # VisionGuide Development Progress
 
+## Stage 4.3A-5 — Controlled Mild Gray-World Preprocessor
+
+The optional image-preprocessing boundary now supports a deterministic,
+provider-independent Mild Gray-World correction. It is disabled by default
+with `VISIONGUIDE_IMAGE_PREPROCESSING_ENABLED=false`; when enabled, a copied
+Frame is passed to vision capabilities while the raw captured Frame remains
+unchanged. No exposure normalization or other enhancement is included.
+
+Unit tests and controlled validation cover input preservation, bounded
+50%-strength correction, deterministic output, configuration, and timing.
+Visual improvement and model-accuracy improvement remain separate claims;
+real-camera and model comparisons are reported with the Stage 4.3A-5 results.
+
+### Stage 4.3A-5 validation result
+
+The focused preprocessor and full test suites passed, as did compileall,
+`pip check`, and `git diff --check`. Three sequential real-camera frames from
+the available indoor scene were compared. Mild Gray World visibly reduced the
+warm cast while preserving plausible skin and red-object colors. Processing
+took approximately 41-63 ms per frame in the YOLO comparison.
+
+YOLO preserved the `person` detection with nearly unchanged confidence in all
+three pairs. One pair lost a low-confidence `banana` detection after
+preprocessing, so no accuracy improvement is claimed. Gemini comparison was
+skipped because `GEMINI_API_KEY` was unavailable. The scene set was not
+diverse because no user repositioning was performed during the bounded test.
+The evidence supports keeping preprocessing opt-in rather than enabling it by
+default.
+
 ## 1. Project Overview
 
 VisionGuide is a computer-vision assistant project. Its goal is to help a

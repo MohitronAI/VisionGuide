@@ -183,6 +183,27 @@ From the project root:
 python main.py
 ```
 
+### Development/test interface
+
+The lightweight Windows desktop interface keeps the existing synchronous
+pipeline and adds a separate OpenCV preview capture. It displays the current
+transcript and response, exposes an explicit one-request `Start Listening`
+control, and shows microphone, camera, AI-processing, speaker, and
+`Ready -> Listening -> Processing -> Speaking -> Ready` state.
+
+Launch it from the project root with:
+
+```powershell
+python -m app.ui
+```
+
+The generated `yolo26n.pt` model must be present for the default pipeline to
+start. The preview camera is independent from request capture, but both still
+require an available Windows camera and microphone. Terminal/debug logging
+continues to use the existing logging configuration. This interface is a
+development/test surface only; it does not add persistence, cloud vision,
+continuous OCR, Bluetooth, Raspberry Pi, accounts, or authentication.
+
 The Stage 4.1 runtime captures one spoken request at a time and routes it
 through speech-to-text, command routing, decision-making, the selected vision
 capability, response generation, text-to-speech, and speaker playback. Say
@@ -201,6 +222,12 @@ unchanged label-count detections for the configured duplicate window (default
 `3.0` seconds). OCR and vision questions remain request-driven. Continuous
 mode runs synchronously and does not listen for microphone questions at the
 same time.
+
+Optional camera preprocessing is disabled by default. Set
+`VISIONGUIDE_IMAGE_PREPROCESSING_ENABLED=true` to apply the bounded Mild
+Gray-World correction to captured frames before vision capabilities receive
+them. The original captured frame remains unchanged in the camera/frame
+boundary.
 
 ## Configuration
 

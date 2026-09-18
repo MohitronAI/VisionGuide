@@ -31,6 +31,9 @@ class CommandRouterTest(unittest.TestCase):
     def test_object_queries(self):
         cases = (
             "What is in front of me?",
+            "What's in front of me?",
+            "What can you see!",
+            "What do you see?",
             "WHAT OBJECTS ARE AROUND ME!",
             "what objects are nearby;",
             "What do you see around me?",
