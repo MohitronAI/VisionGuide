@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import logging
+import time
 from typing import Any
 
 from app.models import BoundingBox, Detection, Frame
+
+LOGGER = logging.getLogger("visionguide.vision.object_detector")
 
 
 class ObjectDetector:
@@ -29,7 +33,14 @@ class ObjectDetector:
     def detect(self, frame: Frame) -> list[Detection]:
         """Run object detection on a Frame and return VisionGuide detections."""
         image = self._get_image(frame)
-        results = self.model(image, device=self.device, verbose=False)
+        inference_started = time.perf_counter()
+        try:
+            results = self.model(image, device=self.device, verbose=False)
+        finally:
+            LOGGER.debug(
+                "YOLO inference elapsed_seconds=%.3f",
+                time.perf_counter() - inference_started,
+            )
         return self._convert_results(results)
 
     def detect_objects(self, frame: Frame) -> list[Detection]:

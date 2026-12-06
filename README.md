@@ -78,6 +78,19 @@ Install the tracked runtime dependencies in the Python 3.12 environment:
 D:\VisionGuide_V1\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
+Vision understanding remains OpenAI-compatible by default. The experimental
+local SmolVLM adapter is opt-in at the application boundary:
+
+```powershell
+$env:VISION_PROVIDER = "smolvlm"
+$env:VISION_SMOLVLM_MODEL = "HuggingFaceTB/SmolVLM-500M-Instruct"
+$env:VISION_SMOLVLM_DEVICE = "auto"
+```
+
+The adapter loads one model instance and reuses it for subsequent
+`VisionUnderstanding.analyze(image, question)` calls. It does not alter the
+pipeline, camera, YOLO, audio, router, or UI architecture.
+
 The current Stage 2.3 runtime stack includes OpenCV, Ultralytics, PyTorch, and
 Torchvision. The verified environment is Python 3.12.10 with CUDA-enabled
 PyTorch and an RTX 3050 Laptop GPU.
@@ -182,6 +195,27 @@ From the project root:
 ```powershell
 python main.py
 ```
+
+### Development/test interface
+
+The lightweight Windows desktop interface keeps the existing synchronous
+pipeline and adds a separate OpenCV preview capture. It displays the current
+transcript and response, exposes an explicit one-request `Start Listening`
+control, and shows microphone, camera, AI-processing, speaker, and
+`Ready -> Listening -> Processing -> Speaking -> Ready` state.
+
+Launch it from the project root with:
+
+```powershell
+python -m app.ui
+```
+
+The generated `yolo26n.pt` model must be present for the default pipeline to
+start. The preview camera is independent from request capture, but both still
+require an available Windows camera and microphone. Terminal/debug logging
+continues to use the existing logging configuration. This interface is a
+development/test surface only; it does not add persistence, cloud vision,
+continuous OCR, Bluetooth, Raspberry Pi, accounts, or authentication.
 
 The Stage 4.1 runtime captures one spoken request at a time and routes it
 through speech-to-text, command routing, decision-making, the selected vision

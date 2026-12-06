@@ -1,11 +1,13 @@
 """sounddevice-backed laptop audio output adapter."""
 
+import logging
 from typing import Any
 
 import numpy as np
 import sounddevice as sd
 
 LOGGER_NAME = "visionguide.platform.laptop.audio"
+LOGGER = logging.getLogger(LOGGER_NAME)
 
 
 class LaptopAudioOutput:
@@ -27,7 +29,8 @@ class LaptopAudioOutput:
 
     def start(self) -> None:
         """Validate that the output backend is available."""
-        self._backend.query_devices(kind="output")
+        info = self._backend.query_devices(kind="output")
+        LOGGER.info("audio output started: device=%s", info.get("name", "unknown"))
 
     def set_format(self, sample_rate: int, channels: int) -> None:
         """Update playback format for the next PCM payload."""
@@ -45,7 +48,14 @@ class LaptopAudioOutput:
         if expected:
             raise ValueError("audio_data does not contain complete channel frames")
         reshaped = samples.reshape(-1, self.channels) if self.channels > 1 else samples
+        LOGGER.info(
+            "audio playback started: duration=%.3fs, sample_rate=%s, channels=%s",
+            samples.size / (self.channels * self.sample_rate),
+            self.sample_rate,
+            self.channels,
+        )
         self._backend.play(reshaped, samplerate=self.sample_rate, blocking=True)
+        LOGGER.info("audio playback completed")
 
     def stop(self) -> None:
         """Stop any active playback."""

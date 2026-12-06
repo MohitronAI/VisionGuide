@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import base64
+import logging
 import os
+import time
 from typing import Any
 
 from app.models import Frame, VisionResult
+
+LOGGER = logging.getLogger("visionguide.vision.openai")
 
 
 class OpenAIVisionAdapter:
@@ -48,10 +52,16 @@ class OpenAIVisionAdapter:
                 ],
             }
         ]
+        request_started = time.perf_counter()
         try:
             response = self._client.responses.create(model=self.model, input=request)
         except Exception as error:
             raise RuntimeError("OpenAI vision request failed") from error
+        finally:
+            LOGGER.debug(
+                "OpenAI Vision request elapsed_seconds=%.3f",
+                time.perf_counter() - request_started,
+            )
 
         answer = self._extract_answer(response)
         if not answer:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
+import time
 from typing import Protocol
 
 from app.command_router import CommandRouter
@@ -86,9 +87,19 @@ class VisionGuidePipeline:
 
     def process_once(self) -> PipelineResult:
         """Capture, process, and optionally speak one user request."""
+        request_started = time.perf_counter()
         try:
+            print("Listening...")
             audio = self.microphone.capture_audio()
-            transcript = self.speech_to_text.transcribe(audio)
+            print("Processing...")
+            stt_started = time.perf_counter()
+            try:
+                transcript = self.speech_to_text.transcribe(audio)
+            finally:
+                LOGGER.debug(
+                    "STT transcription elapsed_seconds=%.3f",
+                    time.perf_counter() - stt_started,
+                )
             command = self.command_router.route(transcript.text)
             decision = self.decision_engine.decide(command)
 
@@ -114,6 +125,11 @@ class VisionGuidePipeline:
             response = self._safe_request_error(error)
             self._speak(response)
             return PipelineResult(response)
+        finally:
+            LOGGER.info(
+                "complete request processing elapsed_seconds=%.3f",
+                time.perf_counter() - request_started,
+            )
 
     def run(self) -> None:
         """Process requests until an EXIT command is received."""
@@ -143,8 +159,22 @@ class VisionGuidePipeline:
             return self._ocr_unavailable()
 
         try:
-            self._start_camera()
-            frame = self.frame_manager.capture_frame()
+            camera_start_started = time.perf_counter()
+            try:
+                self._start_camera()
+            finally:
+                LOGGER.debug(
+                    "camera startup elapsed_seconds=%.3f",
+                    time.perf_counter() - camera_start_started,
+                )
+            frame_capture_started = time.perf_counter()
+            try:
+                frame = self.frame_manager.capture_frame()
+            finally:
+                LOGGER.debug(
+                    "camera frame capture elapsed_seconds=%.3f",
+                    time.perf_counter() - frame_capture_started,
+                )
         except Exception as error:
             LOGGER.exception("frame acquisition failed")
             return self.response_engine.respond(decision, error=error)
@@ -188,13 +218,34 @@ class VisionGuidePipeline:
 
     def _speak(self, response: Response) -> None:
         try:
-            audio = self.text_to_speech.synthesize(response.text)
+            LOGGER.info("TTS synthesis started: text=%r", response.text)
+            synthesis_started = time.perf_counter()
+            try:
+                audio = self.text_to_speech.synthesize(response.text)
+            finally:
+                LOGGER.debug(
+                    "TTS synthesis elapsed_seconds=%.3f",
+                    time.perf_counter() - synthesis_started,
+                )
             if not isinstance(audio, AudioData):
                 raise TypeError("text-to-speech must return AudioData")
+            LOGGER.info(
+                "TTS synthesis completed: duration=%.3fs, sample_rate=%s, channels=%s",
+                audio.duration_seconds,
+                audio.sample_rate,
+                audio.channels,
+            )
             set_format = getattr(self.audio_output, "set_format", None)
             if callable(set_format):
                 set_format(audio.sample_rate, audio.channels)
-            self.audio_output.play(audio.samples)
+            playback_started = time.perf_counter()
+            try:
+                self.audio_output.play(audio.samples)
+            finally:
+                LOGGER.debug(
+                    "audio playback elapsed_seconds=%.3f",
+                    time.perf_counter() - playback_started,
+                )
         except Exception:
             LOGGER.exception("response speech or playback failed")
 

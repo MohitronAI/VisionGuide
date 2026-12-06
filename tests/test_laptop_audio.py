@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from app.platform.laptop import LaptopAudioOutput
 
@@ -23,13 +24,20 @@ class LaptopAudioOutputTest(unittest.TestCase):
         backend = FakeAudioBackend()
         output = LaptopAudioOutput(sample_rate=16000, channels=1, output_backend=backend)
 
-        output.start()
-        output.play(b"\x01\x00\x02\x00")
+        with patch("app.platform.laptop.audio.LOGGER") as logger:
+            output.start()
+            output.play(b"\x01\x00\x02\x00")
 
         samples, sample_rate, blocking = backend.play_calls[0]
         self.assertEqual(samples.tolist(), [1, 2])
         self.assertEqual(sample_rate, 16000)
         self.assertTrue(blocking)
+        self.assertTrue(
+            any("audio playback started" in call.args[0] for call in logger.info.call_args_list)
+        )
+        self.assertTrue(
+            any("audio playback completed" in call.args[0] for call in logger.info.call_args_list)
+        )
 
     def test_set_format_updates_sample_rate_and_channels(self):
         backend = FakeAudioBackend()

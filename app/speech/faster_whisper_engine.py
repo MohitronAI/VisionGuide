@@ -115,5 +115,6 @@ class FasterWhisperSTTAdapter:
             raise STTBackendError("faster-whisper transcription failed") from error
         if not text:
             raise STTTranscriptionError("faster-whisper returned blank transcription")
+        LOGGER.info("STT transcription completed: text=%r", text)
         language = getattr(info, "language", None)
         return SpeechToTextResult(text=text, language=language)

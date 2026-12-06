@@ -15,7 +15,12 @@ from app.response_engine import ResponseEngine
 from app.speech import FasterWhisperSTTAdapter, WindowsSAPITextToSpeech
 from app.utils.logger import configure_logging
 from app.utils.validation import ConfigurationError
-from app.vision import FrameManager, ObjectDetector, OpenAIVisionAdapter
+from app.vision import (
+    FrameManager,
+    ObjectDetector,
+    OpenAIVisionAdapter,
+    SmolVLMVisionAdapter,
+)
 
 
 def create_default_pipeline(settings: Settings) -> VisionGuidePipeline:
@@ -31,8 +36,13 @@ def create_default_pipeline(settings: Settings) -> VisionGuidePipeline:
     )
     object_detector = ObjectDetector(YOLO("yolo26n.pt"))
     vision_understanding = None
-    if os.getenv("VISION_API_KEY"):
+    vision_provider = os.getenv("VISION_PROVIDER", "openai").strip().lower()
+    if vision_provider == "smolvlm":
+        vision_understanding = SmolVLMVisionAdapter()
+    elif vision_provider == "openai" and os.getenv("VISION_API_KEY"):
         vision_understanding = OpenAIVisionAdapter()
+    elif vision_provider != "openai":
+        raise ValueError("VISION_PROVIDER must be openai or smolvlm")
 
     return VisionGuidePipeline(
         microphone=microphone,
@@ -98,6 +108,9 @@ def main() -> int:
                 print(result.response.text)
                 if result.should_exit:
                     break
+    except KeyboardInterrupt:
+        logging.getLogger("visionguide").info("interrupt received; shutting down")
+        return 130
     except Exception as error:
         logging.getLogger("visionguide").error("runtime error: %s", error)
         return 1

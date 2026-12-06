@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 import logging
+from time import perf_counter
 from typing import Any
 
 import numpy as np
@@ -77,7 +78,11 @@ class LaptopMicrophone:
                 f"microphone device {self.device!r} is unavailable"
             ) from error
         self._started = True
-        LOGGER.info("laptop microphone %s started", info["name"])
+        LOGGER.info(
+            "microphone started: device=%s (index=%s)",
+            info["name"],
+            self._device_index,
+        )
 
     def capture_audio(self, duration_seconds: float = 3.0) -> AudioData:
         """Capture a blocking mono PCM recording of the requested duration."""
@@ -88,6 +93,12 @@ class LaptopMicrophone:
         if duration_seconds <= 0:
             raise ValueError("duration_seconds must be positive")
         frames = round(duration_seconds * self.sample_rate)
+        capture_started = perf_counter()
+        LOGGER.info(
+            "microphone capture started: expected_duration=%.3fs, frames=%s",
+            duration_seconds,
+            frames,
+        )
         try:
             recording = self._backend.rec(
                 frames,
@@ -102,6 +113,18 @@ class LaptopMicrophone:
         if not isinstance(recording, np.ndarray) or recording.size == 0:
             raise MicrophoneCaptureError("laptop microphone returned no audio samples")
         clipped = np.clip(recording.reshape(-1), -1.0, 1.0)
+        rms_level = float(np.sqrt(np.mean(np.square(clipped)))) if clipped.size else 0.0
+        peak_level = float(np.max(np.abs(clipped))) if clipped.size else 0.0
+        actual_duration = perf_counter() - capture_started
+        LOGGER.info(
+            "microphone capture completed: actual_duration=%.3fs, "
+            "expected_duration=%.3fs, rms=%.6f, peak=%.6f, low_or_silent=%s",
+            actual_duration,
+            duration_seconds,
+            rms_level,
+            peak_level,
+            rms_level < 0.01,
+        )
         pcm = (clipped * 32767).astype("<i2").tobytes()
         try:
             return AudioData(pcm, self.sample_rate, self.channels)

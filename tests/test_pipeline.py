@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from app.command_router import CommandRouter
 from app.decision_engine import DecisionEngine
@@ -162,6 +163,21 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(result.response.text, "I see: person.")
         self.assertEqual(camera.capture_calls, 1)
         self.assertEqual(output.audio, [b"\x01\x00\x02\x00"])
+
+    def test_listening_and_processing_indications_surround_capture(self):
+        pipeline, _, microphone, *_ = self.make_pipeline("hello")
+        events = []
+        original_capture = microphone.capture_audio
+
+        def capture_audio():
+            events.append("capture")
+            return original_capture()
+
+        microphone.capture_audio = capture_audio
+        with patch("builtins.print", side_effect=lambda message: events.append(message)):
+            pipeline.process_once()
+
+        self.assertEqual(events[:3], ["Listening...", "capture", "Processing..."])
 
     def test_ocr_query_end_to_end(self):
         ocr = FakeOCR()
