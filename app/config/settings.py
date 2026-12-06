@@ -1,6 +1,8 @@
-import os
 import math
+import os
+import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from app.utils.validation import ConfigurationError
 
@@ -28,9 +30,35 @@ class Settings:
     continuous_vision_enabled: bool = False
     continuous_vision_interval_seconds: float = 0.5
     continuous_duplicate_window_seconds: float = 3.0
+    camera_source: str = "laptop"
+    laptop_camera_index: int = 0
+    esp32_camera_url: str = "http://visionguide-cam.local"
+    esp32_camera_timeout_seconds: float = 5.0
+    esp32_camera_discovery_enabled: bool = True
+    esp32_camera_discovery_timeout_seconds: float = 2.0
+    vision_request_timeout_seconds: float = 20.0
+    vision_request_attempts: int = 2
 
     @classmethod
     def load(cls) -> "Settings":
+        env_path = Path(__file__).resolve().parents[2] / ".env"
+        if env_path.is_file():
+            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("export "):
+                    line = line[7:].lstrip()
+                key, separator, value = line.partition("=")
+                key = key.strip()
+                if not separator or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+                    continue
+                value = value.strip()
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                    value = value[1:-1]
+                elif " #" in value:
+                    value = value.split(" #", 1)[0].rstrip()
+                os.environ.setdefault(key, value)
         try:
             settings = cls(
                 name=os.getenv("VISIONGUIDE_NAME", cls.name),
@@ -99,9 +127,51 @@ class Settings:
                         str(cls.continuous_duplicate_window_seconds),
                     )
                 ),
+                camera_source=os.getenv(
+                    "VISIONGUIDE_CAMERA_SOURCE", cls.camera_source
+                ).strip().lower(),
+                laptop_camera_index=int(
+                    os.getenv(
+                        "VISIONGUIDE_LAPTOP_CAMERA_INDEX",
+                        str(cls.laptop_camera_index),
+                    )
+                ),
+                esp32_camera_url=os.getenv(
+                    "VISIONGUIDE_ESP32_CAMERA_URL", cls.esp32_camera_url
+                ).strip(),
+                esp32_camera_timeout_seconds=float(
+                    os.getenv(
+                        "VISIONGUIDE_ESP32_CAMERA_TIMEOUT_SECONDS",
+                        str(cls.esp32_camera_timeout_seconds),
+                    )
+                ),
+                esp32_camera_discovery_enabled=cls._parse_bool(
+                    os.getenv(
+                        "VISIONGUIDE_ESP32_CAMERA_DISCOVERY_ENABLED",
+                        str(cls.esp32_camera_discovery_enabled).lower(),
+                    )
+                ),
+                esp32_camera_discovery_timeout_seconds=float(
+                    os.getenv(
+                        "VISIONGUIDE_ESP32_CAMERA_DISCOVERY_TIMEOUT_SECONDS",
+                        str(cls.esp32_camera_discovery_timeout_seconds),
+                    )
+                ),
+                vision_request_timeout_seconds=float(
+                    os.getenv(
+                        "VISIONGUIDE_VISION_REQUEST_TIMEOUT_SECONDS",
+                        str(cls.vision_request_timeout_seconds),
+                    )
+                ),
+                vision_request_attempts=int(
+                    os.getenv(
+                        "VISIONGUIDE_VISION_REQUEST_ATTEMPTS",
+                        str(cls.vision_request_attempts),
+                    )
+                ),
             )
         except ValueError as error:
-            raise ConfigurationError("invalid numeric speech configuration") from error
+            raise ConfigurationError("invalid numeric or boolean configuration") from error
         settings.validate()
         return settings
 
@@ -157,6 +227,43 @@ class Settings:
             raise ConfigurationError(
                 "continuous_duplicate_window_seconds must be non-negative"
             )
+        if self.camera_source not in {"laptop", "esp32"}:
+            raise ConfigurationError(
+                "camera_source must be 'laptop' or 'esp32'"
+            )
+        if self.laptop_camera_index < 0:
+            raise ConfigurationError("laptop_camera_index must be non-negative")
+        if not self.esp32_camera_url.startswith(("http://", "https://")):
+            raise ConfigurationError(
+                "esp32_camera_url must start with http:// or https://"
+            )
+        if (
+            not math.isfinite(self.esp32_camera_timeout_seconds)
+            or self.esp32_camera_timeout_seconds <= 0
+        ):
+            raise ConfigurationError(
+                "esp32_camera_timeout_seconds must be positive"
+            )
+        if (
+            not math.isfinite(self.esp32_camera_discovery_timeout_seconds)
+            or self.esp32_camera_discovery_timeout_seconds <= 0
+        ):
+            raise ConfigurationError(
+                "esp32_camera_discovery_timeout_seconds must be positive"
+            )
+        if (
+            isinstance(self.vision_request_timeout_seconds, bool)
+            or not math.isfinite(self.vision_request_timeout_seconds)
+            or not 1 <= self.vision_request_timeout_seconds <= 60
+        ):
+            raise ConfigurationError(
+                "vision_request_timeout_seconds must be between 1 and 60"
+            )
+        if (
+            isinstance(self.vision_request_attempts, bool)
+            or self.vision_request_attempts not in {1, 2}
+        ):
+            raise ConfigurationError("vision_request_attempts must be 1 or 2")
 
     @staticmethod
     def _parse_bool(value: str) -> bool:

@@ -36,18 +36,34 @@ class OpenAIVisionAdapter:
         self.model = configured_model
         self._client = client if client is not None else self._create_client(configured_key)
 
-    def analyze(self, image: object, question: str) -> VisionResult:
+    @staticmethod
+    def _build_prompt(question: str, instruction: str | None = None) -> str:
+        question_text = question.strip()
+        output_guidance = (
+            "Respond in concise plain text suitable for speech. No Markdown. No bullets."
+        )
+        if not instruction or not instruction.strip():
+            return f"{output_guidance} User question: {question_text}"
+        return f"{instruction.strip()} {output_guidance} User question: {question_text}"
+
+    def analyze(
+        self,
+        image: object,
+        question: str,
+        instruction: str | None = None,
+    ) -> VisionResult:
         """Answer a natural-language question about an image or Frame."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError("question must be a non-empty string")
 
         image_payload = self._get_image(image)
         image_url = self._to_image_url(image_payload)
+        prompt = self._build_prompt(question, instruction)
         request = [
             {
                 "role": "user",
                 "content": [
-                    {"type": "input_text", "text": question.strip()},
+                    {"type": "input_text", "text": prompt},
                     {"type": "input_image", "image_url": image_url},
                 ],
             }

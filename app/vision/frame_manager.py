@@ -20,6 +20,11 @@ class FrameManager:
         self._latest_frame: Frame | None = None
         self._recent_frames: deque[Frame] = deque(maxlen=max_history)
 
+    @property
+    def camera(self) -> Camera:
+        """Return the configured camera for integrations that share its service."""
+        return self._camera
+
     def capture_frame(self) -> Frame:
         """Capture and store a frame from the injected camera."""
         frame = self._camera.capture_frame()

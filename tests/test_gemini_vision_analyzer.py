@@ -2,8 +2,10 @@ import os
 import unittest
 from unittest.mock import patch
 
+import httpx
+
 from app.models import Frame, VisionResult
-from app.vision import GeminiVisionAdapter
+from app.vision import GeminiVisionAdapter, GeminiVisionTimeoutError
 from app.utils.validation import ConfigurationError
 from main import _create_vision_understanding
 
@@ -48,13 +50,16 @@ class GeminiVisionAdapterTest(unittest.TestCase):
         result = adapter.analyze(
             Frame("frame", metadata={"image": b"jpeg-bytes"}),
             "What is this?",
+            instruction="Determine whether the object is visible in the image.",
         )
 
         self.assertIsInstance(result, VisionResult)
         self.assertEqual(result.answer, "A chair.")
         request = client.interactions.calls[0]
         self.assertEqual(request["model"], "gemini-3.6-flash")
-        self.assertEqual(request["input"][0], {"type": "text", "text": "What is this?"})
+        self.assertIn("What is this?", request["input"][0]["text"])
+        self.assertIn("visible", request["input"][0]["text"])
+        self.assertIn("Determine", request["input"][0]["text"])
         self.assertEqual(request["input"][1]["type"], "image")
         self.assertEqual(request["input"][1]["mime_type"], "image/jpeg")
 
@@ -101,12 +106,37 @@ class GeminiVisionAdapterTest(unittest.TestCase):
         ), patch("main.GeminiVisionAdapter") as adapter:
             _create_vision_understanding()
 
-        adapter.assert_called_once_with()
+        adapter.assert_called_once_with(
+            request_timeout_seconds=20.0,
+            request_attempts=2,
+        )
 
     def test_provider_selection_preserves_openai_default(self):
         with patch.dict(os.environ, {}, clear=True), patch("main.OpenAIVisionAdapter") as adapter:
             self.assertIsNone(_create_vision_understanding())
             adapter.assert_not_called()
+
+    def test_sdk_client_receives_bounded_timeout_and_retry_options(self):
+        with patch("google.genai.Client") as client_constructor:
+            GeminiVisionAdapter(
+                api_key="test-key",
+                request_timeout_seconds=15,
+                request_attempts=1,
+            )
+
+        options = client_constructor.call_args.kwargs["http_options"]
+        self.assertEqual(options.timeout, 15_000)
+        self.assertEqual(options.retry_options.attempts, 0)
+        self.assertEqual(options.retry_options.max_delay, 1.0)
+
+    def test_http_timeout_has_a_clear_adapter_error(self):
+        adapter = GeminiVisionAdapter(
+            api_key="test-key",
+            client=FakeClient(error=httpx.ReadTimeout("request timeout")),
+        )
+
+        with self.assertRaisesRegex(GeminiVisionTimeoutError, "timed out"):
+            adapter.analyze(b"image", "What is this?")
 
 
 if __name__ == "__main__":

@@ -65,8 +65,15 @@ class VisionGuideApplication:
         normalized_command = command.strip().lower()
         if normalized_command == "status":
             return "VisionGuide is running."
-        if normalized_command == "hello":
-            return "VisionGuide is ready."
+        if normalized_command in {
+            "hello",
+            "hi",
+            "hey",
+            "good morning",
+            "good afternoon",
+            "good evening",
+        }:
+            return "Hi, I'm VisionGuide. How can I help you?"
         if normalized_command in {"", "quit", "exit"}:
             return "VisionGuide is ready to stop."
         return "Unknown command. Try 'status', 'hello', or 'quit'."

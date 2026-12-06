@@ -15,6 +15,8 @@ class ConfigurationTest(unittest.TestCase):
         self.assertEqual(settings.version, "1.4.0")
         self.assertEqual(settings.environment, "development")
         self.assertEqual(settings.log_level, "INFO")
+        self.assertEqual(settings.vision_request_timeout_seconds, 20.0)
+        self.assertEqual(settings.vision_request_attempts, 2)
 
     def test_environment_overrides_load(self):
         with patch.dict(
@@ -102,6 +104,28 @@ class ConfigurationTest(unittest.TestCase):
     def test_blank_tts_voice_raises_configuration_error(self):
         with self.assertRaises(ConfigurationError):
             Settings(tts_voice="  ").validate()
+
+    def test_vision_request_limits_load_and_validate(self):
+        with patch.dict(
+            os.environ,
+            {
+                "VISIONGUIDE_VISION_REQUEST_TIMEOUT_SECONDS": "25",
+                "VISIONGUIDE_VISION_REQUEST_ATTEMPTS": "1",
+            },
+        ):
+            settings = Settings.load()
+
+        self.assertEqual(settings.vision_request_timeout_seconds, 25.0)
+        self.assertEqual(settings.vision_request_attempts, 1)
+
+        for invalid in (
+            Settings(vision_request_timeout_seconds=0),
+            Settings(vision_request_timeout_seconds=61),
+            Settings(vision_request_attempts=3),
+        ):
+            with self.subTest(settings=invalid):
+                with self.assertRaises(ConfigurationError):
+                    invalid.validate()
 
 
 if __name__ == "__main__":

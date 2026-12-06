@@ -7,9 +7,13 @@ class CommandType(Enum):
     STATUS = "status"
     HELLO = "hello"
     EXIT = "exit"
+    CAMERA_ON = "camera_on"
+    CAMERA_OFF = "camera_off"
     OBJECT_QUERY = "object_query"
     READ_TEXT = "read_text"
     VISION_QUESTION = "vision_question"
+    RELATIONSHIP_QUERY = "relationship_query"
+    OBJECT_VERIFICATION = "object_verification"
 
 
 @dataclass(frozen=True)

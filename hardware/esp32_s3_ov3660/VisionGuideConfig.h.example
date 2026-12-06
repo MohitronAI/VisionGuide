@@ -1,0 +1,2 @@
+#define VISIONGUIDE_WIFI_SSID "replace-with-network-name"
+#define VISIONGUIDE_WIFI_PASSWORD "replace-with-network-password"

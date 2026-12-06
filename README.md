@@ -2,7 +2,7 @@
 
 ## Current phase
 
-Stage 4.2 — Continuous Vision
+Stage 6.3 — Camera Stability, Response Latency & Natural-Language Commands
 
 ## What is included
 
@@ -34,13 +34,16 @@ playback.
 Stage 3.3 adds a standalone deterministic command router that normalizes
 transcript text and classifies it into shared command types. It does not
 execute commands or connect to hardware or vision capabilities.
+The Stage 4.4.1 router expansion adds deterministic relationship and object
+verification intents, including natural handheld/self-object phrasing, while
+preserving the existing object, text-reading, lifecycle, and vision-question
+commands. Routing remains local and rule-based.
 Stage 3.4 adds a deterministic decision engine that maps commands to
 capabilities without executing them. Stage 3.5 adds a provider-independent
 response engine that converts capability results into the shared `Response`
-model. Stage 3.6 completes a read-only integration and orchestration audit.
-The audit result is **READY WITH WARNINGS**: the individual Phase 3
-components are complete, but the runtime orchestration connecting them is
-not yet implemented.
+model. Stage 3.6 completed a read-only integration audit; Stage 4.1 later
+implemented the one-request runtime orchestration, and Stage 4.2 added optional
+continuous object detection.
 
 ## Architecture path
 
@@ -186,7 +189,9 @@ python main.py
 ### Development/test interface
 
 The lightweight Windows desktop interface keeps the existing synchronous
-pipeline and adds a separate OpenCV preview capture. It displays the current
+pipeline. With an ESP32 camera it shares the camera service and its single MJPEG
+connection; with a laptop camera its preview uses a separate OpenCV capture.
+It displays the current
 transcript and response, exposes an explicit one-request `Start Listening`
 control, and shows microphone, camera, AI-processing, speaker, and
 `Ready -> Listening -> Processing -> Speaking -> Ready` state.
@@ -204,15 +209,19 @@ continues to use the existing logging configuration. This interface is a
 development/test surface only; it does not add persistence, cloud vision,
 continuous OCR, Bluetooth, Raspberry Pi, accounts, or authentication.
 
-The Stage 4.1 runtime captures one spoken request at a time and routes it
+The runtime captures one spoken request at a time and routes it
 through speech-to-text, command routing, decision-making, the selected vision
 capability, response generation, text-to-speech, and speaker playback. Say
-`status`, `hello`, or `exit` for lifecycle commands. Unknown requests are
-reported safely.
+`status`, `hello`, or `exit` for lifecycle commands. Say `turn on the camera`
+or `enable vision` to start camera acquisition; `turn off the camera` or
+`disable vision` stops application capture, including `/capture` fallback,
+until explicitly re-enabled. Greetings such as `hi` and `hey` are supported.
+Unknown requests are reported safely.
 
 Object detection uses the injected YOLO model. Vision questions require
-`VISION_API_KEY`; without it, the runtime reports that vision understanding is
-unavailable. OCR remains an injected capability only: PaddleOCR is validated
+`VISION_API_KEY` for OpenAI or `GEMINI_API_KEY` with
+`VISION_PROVIDER=gemini`; without the selected provider credentials, the
+runtime reports that vision understanding is unavailable. OCR remains an injected capability only: PaddleOCR is validated
 in the separate WSL2 environment and is not available in the Windows runtime.
 
 Continuous vision is opt-in with
@@ -251,7 +260,11 @@ microphone-only manual check; it does not save raw audio.
 Runtime configuration is loaded by `app/config/settings.py`. The defaults are
 defined in the `Settings` dataclass, and supported environment variables can
 override those values, including `VISIONGUIDE_NAME`, `VISIONGUIDE_VERSION`,
-`VISIONGUIDE_ENV`, and `VISIONGUIDE_LOG_LEVEL`.
+`VISIONGUIDE_ENV`, and `VISIONGUIDE_LOG_LEVEL`. Vision request timeouts and
+attempt counts can be tuned with `VISIONGUIDE_VISION_REQUEST_TIMEOUT_SECONDS`
+(default 20 seconds; maximum 60) and
+`VISIONGUIDE_VISION_REQUEST_ATTEMPTS` (1 or 2). Gemini SDK HTTP options use
+these bounds and a short retry backoff.
 
 The file `app/config/defaults.yaml` is currently informational/reference
 configuration only; it is not loaded by the application. This may be revisited
@@ -330,3 +343,20 @@ following limitations remain:
 This stage does not include WSL2 IPC/service integration, intelligent
 prioritization, advanced recovery, Raspberry Pi/mobile support, Bluetooth
 audio, or other Stage 4.3 functionality.
+
+## Stage 6.3 operational notes
+
+The ESP32 MJPEG worker retains only its newest decoded frame. Stopping a stream
+closes the socket and signals the worker; the UI waits only a bounded interval
+and reports `Stopping` while an in-progress discovery operation finishes.
+Camera controls operate at the VisionGuide application boundary: the current
+firmware has no remote sensor-disable endpoint, so turning the camera off stops
+all Python-side stream and still-image acquisition but does not power down the
+ESP32's local camera worker.
+
+Each voice request logs a monotonic timing summary for microphone capture,
+speech recognition, routing, camera startup/capture, YOLO/OCR/Gemini processing,
+TTS, playback, and total duration. Gemini timing reports the SDK request
+duration; it cannot separate server-side generation from network transit.
+These diagnostics do not imply a performance improvement without hardware and
+provider measurements.

@@ -1,5 +1,9 @@
 import unittest
+import threading
 from unittest.mock import patch
+
+import cv2
+import numpy as np
 
 from app.command_router import CommandRouter
 from app.decision_engine import DecisionEngine
@@ -13,6 +17,8 @@ from app.models import (
     VisionResult,
 )
 from app.pipeline import VisionGuidePipeline
+from app.platform.esp32 import Esp32CameraService
+from app.platform.esp32.camera import Esp32CameraNotStartedError
 from app.response_engine import ResponseEngine
 from app.vision import FrameManager
 
@@ -87,6 +93,35 @@ class FakeCamera:
         self.stopped = True
 
 
+class FakeEsp32HttpClient:
+    def __init__(self, payload):
+        self.payload = payload
+        self.calls = []
+
+    def get(self, url, timeout_seconds):
+        self.calls.append((url, timeout_seconds))
+        return self.payload
+
+
+class FakeMjpegStreamClient:
+    def __init__(self):
+        self.closed = threading.Event()
+        self.urls = []
+
+    def iter_jpegs(self, url, timeout_seconds):
+        self.urls.append((url, timeout_seconds))
+        while not self.closed.wait(0.01):
+            continue
+        if False:
+            yield b""
+
+    def close(self):
+        self.closed.set()
+
+    def reset(self):
+        self.closed.clear()
+
+
 class FakeDetector:
     def __init__(self, should_raise=None):
         self.should_raise = should_raise
@@ -112,8 +147,8 @@ class FakeVision:
     def __init__(self):
         self.calls = []
 
-    def analyze(self, frame, question):
-        self.calls.append((frame, question))
+    def analyze(self, frame, question, instruction=None):
+        self.calls.append((frame, question, instruction))
         return VisionResult("There is a chair.")
 
 
@@ -216,7 +251,10 @@ class PipelineTest(unittest.TestCase):
 
         result = pipeline.process_once()
 
-        self.assertEqual(result.response.text, "VisionGuide is ready.")
+        self.assertEqual(
+            result.response.text,
+            "Hi, I'm VisionGuide. How can I help you?",
+        )
 
     def test_adaptive_capture_is_used_when_enabled(self):
         microphone = EnabledAdaptiveMicrophone()
@@ -251,19 +289,52 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(preprocessor.frames[0].frame_id, "test-frame")
         self.assertEqual(detector.frames[0].frame_id, "processed-frame")
 
-    def test_vision_question_is_forwarded_unchanged(self):
+    def test_vision_question_is_forwarded_with_original_text_and_instruction(self):
         vision = FakeVision()
         pipeline, _, *_ = self.make_pipeline("What is this?", vision=vision)
 
         result = pipeline.process_once()
 
         self.assertEqual(result.response.text, "There is a chair.")
-        self.assertEqual(vision.calls[0][1], "what is this")
+        self.assertEqual(vision.calls[0][1], "What is this?")
+        self.assertIn("plain text", vision.calls[0][2])
+
+    def test_esp32_jpeg_reaches_existing_vision_question_handler(self):
+        success, encoded = cv2.imencode(
+            ".jpg",
+            np.full((16, 16, 3), 90, dtype=np.uint8),
+        )
+        self.assertTrue(success)
+        jpeg = encoded.tobytes()
+        http = FakeEsp32HttpClient(jpeg)
+        camera = Esp32CameraService(
+            "http://192.0.2.10",
+            discovery_enabled=False,
+            http_client=http,
+        )
+        vision = FakeVision()
+        pipeline, *_ = self.make_pipeline(
+            "Describe what you see.",
+            camera=camera,
+            vision=vision,
+        )
+
+        try:
+            result = pipeline.process_once()
+        finally:
+            pipeline.close()
+
+        self.assertEqual(result.response.text, "There is a chair.")
+        self.assertEqual(http.calls[0][0], "http://192.0.2.10/capture")
+        frame = vision.calls[0][0]
+        self.assertEqual(frame.metadata["camera_source"], "esp32")
+        self.assertEqual(frame.metadata["jpeg"], jpeg)
+        self.assertIsInstance(frame.metadata["image"], np.ndarray)
 
     def test_lifecycle_commands_do_not_capture_frames(self):
         for text, expected in (
             ("status", "VisionGuide is running."),
-            ("hello", "VisionGuide is ready."),
+            ("hello", "Hi, I'm VisionGuide. How can I help you?"),
             ("exit", "VisionGuide is ready to stop."),
         ):
             with self.subTest(text=text):
@@ -295,7 +366,10 @@ class PipelineTest(unittest.TestCase):
         result = pipeline.process_once()
 
         self.assertEqual(stt.text, "hello")
-        self.assertEqual(result.response.text, "VisionGuide is ready.")
+        self.assertEqual(
+            result.response.text,
+            "Hi, I'm VisionGuide. How can I help you?",
+        )
 
     def test_camera_failure_is_safe(self):
         pipeline, _, *_ = self.make_pipeline(
@@ -305,7 +379,10 @@ class PipelineTest(unittest.TestCase):
 
         result = pipeline.process_once()
 
-        self.assertEqual(result.response.text, "I couldn't identify objects right now.")
+        self.assertEqual(
+            result.response.text,
+            "The camera is unavailable, so I can't answer visual questions right now.",
+        )
 
     def test_capability_failure_is_safe(self):
         pipeline, *_ = self.make_pipeline(
@@ -416,6 +493,88 @@ class PipelineTest(unittest.TestCase):
 
         self.assertIsNotNone(result.response)
         self.assertEqual(len(tts.texts), 1)
+
+    def test_camera_off_blocks_stream_and_capture_fallback_until_enabled(self):
+        success, encoded = cv2.imencode(
+            ".jpg",
+            np.full((16, 16, 3), 50, dtype=np.uint8),
+        )
+        self.assertTrue(success)
+        http = FakeEsp32HttpClient(encoded.tobytes())
+        stream = FakeMjpegStreamClient()
+        camera = Esp32CameraService(
+            "http://192.0.2.10",
+            timeout_seconds=0.01,
+            discovery_enabled=False,
+            http_client=http,
+            stream_client=stream,
+        )
+        vision = FakeVision()
+        pipeline, *_ = self.make_pipeline(
+            "Turn off the camera",
+            camera=camera,
+            vision=vision,
+        )
+
+        try:
+            pipeline.process_once()
+            pipeline.speech_to_text.text = "What can you see?"
+            blocked_result = pipeline.process_once()
+
+            self.assertIn("camera is off", blocked_result.response.text.lower())
+            self.assertEqual(http.calls, [])
+            self.assertEqual(vision.calls, [])
+            with self.assertRaises(Esp32CameraNotStartedError):
+                camera.capture_frame()
+
+            pipeline.speech_to_text.text = "Enable vision"
+            on_result = pipeline.process_once()
+            self.assertIn("camera is on", on_result.response.text.lower())
+
+            pipeline.speech_to_text.text = "What can you see?"
+            pipeline.process_once()
+            self.assertEqual(len(http.calls), 1)
+            self.assertEqual(http.calls[0][0], "http://192.0.2.10/capture")
+        finally:
+            pipeline.close()
+
+    def test_closed_pipeline_cannot_reenable_camera_acquisition(self):
+        pipeline, camera, *_ = self.make_pipeline("hello")
+        pipeline.close()
+
+        result = pipeline._set_camera_enabled(True)
+
+        self.assertIn("unavailable", result.text.lower())
+        self.assertFalse(camera.started)
+
+    def test_timeout_returns_clear_error_and_request_stage_summary(self):
+        vision = FakeVision()
+
+        def timeout(*_args, **_kwargs):
+            raise TimeoutError("timed out")
+
+        vision.analyze = timeout
+        pipeline, *_ = self.make_pipeline("What is this?", vision=vision)
+
+        with self.assertLogs("visionguide.pipeline", level="INFO") as logs:
+            result = pipeline.process_once()
+
+        self.assertEqual(
+            result.response.text,
+            "That visual request timed out. Please try again.",
+        )
+        summary = "\n".join(logs.output)
+        for stage in (
+            "microphone_capture=",
+            "speech_to_text=",
+            "command_routing=",
+            "camera_frame_acquisition=",
+            "vision_provider=",
+            "tts_synthesis=",
+            "audio_playback=",
+            "total=",
+        ):
+            self.assertIn(stage, summary)
 
 
 if __name__ == "__main__":

@@ -7,5 +7,10 @@ from app.models import VisionResult
 class VisionUnderstanding(Protocol):
     """Provider-independent contract for answering questions about images."""
 
-    def analyze(self, image: object, question: str) -> VisionResult:
+    def analyze(
+        self,
+        image: object,
+        question: str,
+        instruction: str | None = None,
+    ) -> VisionResult:
         ...

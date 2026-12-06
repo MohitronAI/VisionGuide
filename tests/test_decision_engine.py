@@ -21,11 +21,46 @@ class DecisionEngineTest(unittest.TestCase):
         vision_question = self.engine.decide(self.router.route("What is this?"))
         self.assertEqual(vision_question.capability, CapabilityType.VISION_QUESTION)
 
+    def test_expanded_question_mapping_preserves_vision_capability(self):
+        for transcript in (
+            "What is the person holding?",
+            "What is in my hand?",
+            "Is this a book?",
+        ):
+            with self.subTest(transcript=transcript):
+                decision = self.engine.decide(self.router.route(transcript))
+                self.assertEqual(decision.capability, CapabilityType.VISION_QUESTION)
+                self.assertTrue(decision.requires_frame)
+                self.assertTrue(decision.requires_question)
+
+    def test_question_instructions_are_task_aware(self):
+        relationship = self.engine.decide(self.router.route("What is the person holding?"))
+        verification = self.engine.decide(self.router.route("Is this a book?"))
+        general = self.engine.decide(self.router.route("What is this?"))
+
+        self.assertIn("relationship", relationship.instruction.lower())
+        self.assertIn("holding", relationship.instruction.lower())
+        self.assertIn("visible", verification.instruction.lower())
+        self.assertIn("visual assistant", general.instruction.lower())
+        self.assertIn("spoken", general.instruction.lower())
+        self.assertIn("1 to 2 short sentences", general.instruction.lower())
+        self.assertIn("plain text", general.instruction.lower())
+        self.assertIn("no markdown", general.instruction.lower())
+        self.assertIn("no bullets", general.instruction.lower())
+        self.assertIn("no markdown", verification.instruction.lower())
+        self.assertIn("handheld", relationship.instruction.lower())
+        self.assertIn("avoid unrelated scene description", relationship.instruction.lower())
+        self.assertEqual(relationship.question, "What is the person holding?")
+        self.assertEqual(verification.question, "Is this a book?")
+        self.assertEqual(general.question, "What is this?")
+
     def test_lifecycle_mapping(self):
         for transcript, expected in (
             ("status", CapabilityType.NO_ACTION),
             ("hello", CapabilityType.NO_ACTION),
             ("exit", CapabilityType.NO_ACTION),
+            ("turn on the camera", CapabilityType.NO_ACTION),
+            ("turn off the camera", CapabilityType.NO_ACTION),
         ):
             with self.subTest(transcript=transcript):
                 decision = self.engine.decide(self.router.route(transcript))
@@ -52,7 +87,7 @@ class DecisionEngineTest(unittest.TestCase):
     def test_question_requirements(self):
         vision_question = self.engine.decide(self.router.route("What is this?"))
         self.assertTrue(vision_question.requires_question)
-        self.assertEqual(vision_question.question, "what is this")
+        self.assertEqual(vision_question.question, "What is this?")
 
         object_query = self.engine.decide(self.router.route("What is in front of me?"))
         self.assertFalse(object_query.requires_question)

@@ -37,7 +37,14 @@ class ApplicationTest(unittest.TestCase):
         application.initialize()
 
         self.assertEqual(application.handle_command("status"), "VisionGuide is running.")
-        self.assertEqual(application.handle_command("hello"), "VisionGuide is ready.")
+        self.assertEqual(
+            application.handle_command("hello"),
+            "Hi, I'm VisionGuide. How can I help you?",
+        )
+        self.assertEqual(
+            application.handle_command("Hi"),
+            "Hi, I'm VisionGuide. How can I help you?",
+        )
         self.assertIn("Unknown command", application.handle_command("unsupported"))
 
     def test_application_shuts_down_cleanly(self):

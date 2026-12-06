@@ -11,6 +11,7 @@ from app.continuous_vision import ContinuousVisionService
 from app.decision_engine import DecisionEngine
 from app.pipeline import VisionGuidePipeline
 from app.platform.laptop import LaptopAudioOutput, LaptopCamera, LaptopMicrophone
+from app.platform.esp32 import Esp32CameraService
 from app.response_engine import ResponseEngine
 from app.speech import FasterWhisperSTTAdapter, WindowsSAPITextToSpeech
 from app.utils.logger import configure_logging
@@ -24,24 +25,39 @@ from app.vision import (
 )
 
 
-def _create_vision_understanding():
+def _create_vision_understanding(settings: Settings | None = None):
     provider = os.getenv("VISION_PROVIDER", "openai").strip().lower()
     if provider == "openai":
         if os.getenv("VISION_API_KEY"):
             return OpenAIVisionAdapter()
         return None
     if provider == "gemini":
-        return GeminiVisionAdapter()
+        settings = settings or Settings()
+        return GeminiVisionAdapter(
+            request_timeout_seconds=settings.vision_request_timeout_seconds,
+            request_attempts=settings.vision_request_attempts,
+        )
     raise ConfigurationError(
         f"unsupported VISION_PROVIDER: {provider!r}; expected 'openai' or 'gemini'"
     )
+
+
+def _create_camera(settings: Settings):
+    if settings.camera_source == "esp32":
+        return Esp32CameraService(
+            base_url=settings.esp32_camera_url,
+            timeout_seconds=settings.esp32_camera_timeout_seconds,
+            discovery_enabled=settings.esp32_camera_discovery_enabled,
+            discovery_timeout_seconds=settings.esp32_camera_discovery_timeout_seconds,
+        )
+    return LaptopCamera(camera_index=settings.laptop_camera_index)
 
 
 def create_default_pipeline(settings: Settings) -> VisionGuidePipeline:
     """Wire laptop providers at the application boundary."""
     from ultralytics import YOLO
 
-    camera = LaptopCamera()
+    camera = _create_camera(settings)
     frame_manager = FrameManager(camera)
     microphone = LaptopMicrophone(
         device=settings.microphone_device,
@@ -55,7 +71,7 @@ def create_default_pipeline(settings: Settings) -> VisionGuidePipeline:
         vad_max_duration_seconds=settings.vad_max_duration_seconds,
     )
     object_detector = ObjectDetector(YOLO("yolo26n.pt"))
-    vision_understanding = _create_vision_understanding()
+    vision_understanding = _create_vision_understanding(settings)
 
     return VisionGuidePipeline(
         microphone=microphone,

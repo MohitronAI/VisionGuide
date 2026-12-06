@@ -32,6 +32,7 @@ class DevelopmentInterfaceState:
     phase: InteractionPhase = InteractionPhase.READY
     microphone_on: bool = False
     camera_on: bool = False
+    camera_status: str = "Stopped"
     ai_processing: bool = False
     speaker_on: bool = False
     transcript: str = ""
@@ -79,6 +80,23 @@ class PreviewCapture(Protocol):
         ...
 
 
+class PreviewSource(Protocol):
+    def start_preview(self) -> None:
+        ...
+
+    def stop_preview(self) -> None:
+        ...
+
+    def get_latest(self) -> object | None:
+        ...
+
+    def get_status(self) -> str:
+        ...
+
+    def close(self) -> None:
+        ...
+
+
 class CameraPreview:
     """Capture preview frames independently from the pipeline camera."""
 
@@ -93,6 +111,7 @@ class CameraPreview:
         self._frames: queue.Queue[object] = queue.Queue(maxsize=1)
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
+        self._status = "Stopped"
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -110,12 +129,16 @@ class CameraPreview:
             raise RuntimeError(f"preview camera {self.camera_index} could not be opened")
         self._capture = capture
         self._stop_event.clear()
+        self._status = "Connected"
         self._thread = threading.Thread(
             target=self._capture_loop,
             name="visionguide-camera-preview",
             daemon=True,
         )
         self._thread.start()
+
+    def start_preview(self) -> None:
+        self.start()
 
     def stop(self) -> None:
         self._stop_event.set()
@@ -127,6 +150,16 @@ class CameraPreview:
         self._capture = None
         if capture is not None:
             capture.release()
+        self._status = "Stopped"
+
+    def stop_preview(self) -> None:
+        self.stop()
+
+    def close(self) -> None:
+        self.stop()
+
+    def get_status(self) -> str:
+        return self._status
 
     def get_latest(self) -> object | None:
         latest = None
@@ -144,6 +177,7 @@ class CameraPreview:
             success, frame = capture.read()
             if not success or frame is None:
                 LOGGER.warning("camera preview frame capture failed")
+                self._status = "Disconnected"
                 break
             try:
                 self._frames.put_nowait(frame)
@@ -191,7 +225,7 @@ class DevelopmentInterface:
         pipeline: VisionGuidePipeline,
         *,
         root: tk.Tk | None = None,
-        preview: CameraPreview | None = None,
+        preview: PreviewSource | None = None,
     ) -> None:
         self.pipeline = pipeline
         self.root = root
@@ -201,6 +235,7 @@ class DevelopmentInterface:
         self._request_thread: threading.Thread | None = None
         self._closing = False
         self._preview_image: tk.PhotoImage | None = None
+        self._preview_button: ttk.Button | None = None
 
         self.pipeline.speech_to_text = _ObservedSpeechToText(
             pipeline.speech_to_text,
@@ -240,10 +275,17 @@ class DevelopmentInterface:
         if self._closing:
             return
         self._closing = True
-        self.preview.stop()
+        try:
+            self.preview.stop_preview()
+        except Exception:
+            LOGGER.exception("camera preview shutdown failed")
         try:
             self.pipeline.close()
         finally:
+            try:
+                self.preview.close()
+            except Exception:
+                LOGGER.exception("camera preview resource cleanup failed")
             if self.root is not None:
                 self.root.destroy()
 
@@ -266,7 +308,7 @@ class DevelopmentInterface:
 
         panel = ttk.Frame(self.root, padding=12)
         panel.grid(row=0, column=1, sticky="nsew")
-        panel.rowconfigure(3, weight=1)
+        panel.rowconfigure(4, weight=1)
         ttk.Label(panel, text="Session conversation", font=("Segoe UI", 12, "bold")).grid(
             row=0, column=0, sticky="w"
         )
@@ -276,10 +318,14 @@ class DevelopmentInterface:
             panel, text="Start Listening", command=self.start_listening
         )
         self._start_button.grid(row=2, column=0, sticky="ew", pady=(0, 12))
+        self._preview_button = ttk.Button(
+            panel, text="Stop Preview", command=self.toggle_preview
+        )
+        self._preview_button.grid(row=3, column=0, sticky="ew", pady=(0, 12))
         self._phase_label = ttk.Label(panel, text="")
-        self._phase_label.grid(row=3, column=0, sticky="nw")
+        self._phase_label.grid(row=4, column=0, sticky="nw")
         self._status_label = ttk.Label(panel, text="", justify="left")
-        self._status_label.grid(row=4, column=0, sticky="w", pady=(12, 0))
+        self._status_label.grid(row=5, column=0, sticky="w", pady=(12, 0))
         self._render_state()
 
     def _start_resources(self) -> None:
@@ -291,12 +337,32 @@ class DevelopmentInterface:
             LOGGER.exception("pipeline startup failed")
             self.state.fail_request(f"Pipeline startup failed: {error}")
         try:
-            self.preview.start()
+            self.preview.start_preview()
             self.state.camera_on = True
         except Exception as error:
             LOGGER.exception("camera preview startup failed")
             self.state.camera_on = False
             self.state.error = f"Camera preview unavailable: {error}"
+        self._update_preview_status()
+        self._render_state()
+
+    def toggle_preview(self) -> None:
+        if self.state.camera_on:
+            try:
+                self.preview.stop_preview()
+                self.state.camera_on = False
+            except Exception as error:
+                LOGGER.exception("camera preview stop failed")
+                self.state.error = f"Camera preview stop failed: {error}"
+        else:
+            try:
+                self.preview.start_preview()
+                self.state.camera_on = True
+                self.state.error = ""
+            except Exception as error:
+                LOGGER.exception("camera preview start failed")
+                self.state.error = f"Camera preview unavailable: {error}"
+        self._update_preview_status()
         self._render_state()
 
     def _process_request(self) -> None:
@@ -351,6 +417,7 @@ class DevelopmentInterface:
             self.root.after(50, self._poll_events)
 
     def _poll_preview(self) -> None:
+        self._update_preview_status()
         frame = self.preview.get_latest()
         if frame is not None and self.root is not None:
             try:
@@ -365,8 +432,26 @@ class DevelopmentInterface:
                     self._preview_label.configure(image=self._preview_image, text="")
             except tk.TclError:
                 LOGGER.exception("could not render camera preview frame")
+        elif (
+            frame is None
+            and self.preview.get_status() != "Connected"
+            and self._preview_image is not None
+        ):
+            self._preview_image = None
+            if hasattr(self, "_preview_label"):
+                self._preview_label.configure(
+                    image="",
+                    text=f"Camera preview unavailable\n{self.state.camera_status}",
+                )
         if not self._closing and self.root is not None:
             self.root.after(33, self._poll_preview)
+
+    def _update_preview_status(self) -> None:
+        status = self.preview.get_status()
+        self.state.camera_on = status not in {"Stopped", "Stopping"}
+        if status != self.state.camera_status:
+            self.state.camera_status = status
+            self._render_state()
 
     def _append_conversation(self, speaker: str, text: str) -> None:
         if not hasattr(self, "_conversation"):
@@ -384,6 +469,7 @@ class DevelopmentInterface:
             text=(
                 f"Microphone: {'ON' if self.state.microphone_on else 'OFF'}\n"
                 f"Camera: {'ON' if self.state.camera_on else 'OFF'}\n"
+                f"Camera connection: {self.state.camera_status}\n"
                 f"AI processing: {'ON' if self.state.ai_processing else 'OFF'}\n"
                 f"Speaker: {'ON' if self.state.speaker_on else 'OFF'}"
                 + (f"\n{self.state.error}" if self.state.error else "")
@@ -392,3 +478,7 @@ class DevelopmentInterface:
         self._start_button.configure(
             state="normal" if self.state.phase is InteractionPhase.READY else "disabled"
         )
+        if self._preview_button is not None:
+            self._preview_button.configure(
+                text="Stop Preview" if self.state.camera_on else "Start Preview"
+            )
