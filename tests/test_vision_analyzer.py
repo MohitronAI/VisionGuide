@@ -46,14 +46,17 @@ class VisionAnalyzerTest(unittest.TestCase):
         )
 
         result = adapter.analyze(
-            Frame("frame-1", metadata={"image": b"image"}), "What is this?"
+            Frame("frame-1", metadata={"image": b"image"}),
+            "What is this?",
+            instruction="You are VisionGuide, a visual assistant.",
         )
 
         request = client.responses.calls[0]
         image_url = request["input"][0]["content"][1]["image_url"]
         self.assertEqual(result, VisionResult("A chair"))
         self.assertEqual(request["model"], "test-model")
-        self.assertEqual(request["input"][0]["content"][0]["text"], "What is this?")
+        self.assertIn("What is this?", request["input"][0]["content"][0]["text"])
+        self.assertIn("visual assistant", request["input"][0]["content"][0]["text"])
         self.assertEqual(
             image_url,
             "data:image/jpeg;base64,"

@@ -16,3 +16,4 @@ class ExecutionDecision:
     requires_frame: bool
     requires_question: bool
     question: str | None = None
+    instruction: str | None = None

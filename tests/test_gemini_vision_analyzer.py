@@ -48,13 +48,15 @@ class GeminiVisionAdapterTest(unittest.TestCase):
         result = adapter.analyze(
             Frame("frame", metadata={"image": b"jpeg-bytes"}),
             "What is this?",
+            instruction="Determine whether the object is visible in the image.",
         )
 
         self.assertIsInstance(result, VisionResult)
         self.assertEqual(result.answer, "A chair.")
         request = client.interactions.calls[0]
         self.assertEqual(request["model"], "gemini-3.6-flash")
-        self.assertEqual(request["input"][0], {"type": "text", "text": "What is this?"})
+        self.assertIn("What is this?", request["input"][0]["text"])
+        self.assertIn("visible", request["input"][0]["text"])
         self.assertEqual(request["input"][1]["type"], "image")
         self.assertEqual(request["input"][1]["mime_type"], "image/jpeg")
 

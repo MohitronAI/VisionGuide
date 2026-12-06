@@ -38,14 +38,27 @@ class GeminiVisionAdapter:
         self.model = configured_model
         self._client = client if client is not None else self._create_client(configured_key)
 
-    def analyze(self, image: object, question: str) -> VisionResult:
+    @staticmethod
+    def _build_prompt(question: str, instruction: str | None = None) -> str:
+        question_text = question.strip()
+        if not instruction or not instruction.strip():
+            return question_text
+        return f"{instruction.strip()} User question: {question_text}"
+
+    def analyze(
+        self,
+        image: object,
+        question: str,
+        instruction: str | None = None,
+    ) -> VisionResult:
         """Answer a natural-language question about an image or Frame."""
         if not isinstance(question, str) or not question.strip():
             raise ValueError("question must be a non-empty string")
 
         image_data, mime_type = self._to_image_data(self._get_image(image))
+        prompt = self._build_prompt(question, instruction)
         request = [
-            {"type": "text", "text": question.strip()},
+            {"type": "text", "text": prompt},
             {"type": "image", "data": image_data, "mime_type": mime_type},
         ]
         request_started = time.perf_counter()

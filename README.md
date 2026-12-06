@@ -34,6 +34,10 @@ playback.
 Stage 3.3 adds a standalone deterministic command router that normalizes
 transcript text and classifies it into shared command types. It does not
 execute commands or connect to hardware or vision capabilities.
+The Stage 4.4.1 router expansion adds deterministic relationship and object
+verification intents, including natural handheld/self-object phrasing, while
+preserving the existing object, text-reading, lifecycle, and vision-question
+commands. Routing remains local and rule-based.
 Stage 3.4 adds a deterministic decision engine that maps commands to
 capabilities without executing them. Stage 3.5 adds a provider-independent
 response engine that converts capability results into the shared `Response`

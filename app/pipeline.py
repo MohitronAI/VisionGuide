@@ -219,7 +219,16 @@ class VisionGuidePipeline:
                 raise RuntimeError("vision understanding is unavailable")
             if not decision.question or not decision.question.strip():
                 raise ValueError("vision question is required")
-            return self.vision_understanding.analyze(frame, decision.question)
+            try:
+                return self.vision_understanding.analyze(
+                    frame,
+                    decision.question,
+                    instruction=decision.instruction,
+                )
+            except TypeError as error:
+                if decision.instruction is None or "instruction" not in str(error):
+                    raise
+                return self.vision_understanding.analyze(frame, decision.question)
         LOGGER.error("unsupported capability: %s", decision.capability)
         raise RuntimeError("requested capability is unavailable")
 

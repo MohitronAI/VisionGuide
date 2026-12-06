@@ -21,6 +21,30 @@ class DecisionEngineTest(unittest.TestCase):
         vision_question = self.engine.decide(self.router.route("What is this?"))
         self.assertEqual(vision_question.capability, CapabilityType.VISION_QUESTION)
 
+    def test_expanded_question_mapping_preserves_vision_capability(self):
+        for transcript in (
+            "What is the person holding?",
+            "What is in my hand?",
+            "Is this a book?",
+        ):
+            with self.subTest(transcript=transcript):
+                decision = self.engine.decide(self.router.route(transcript))
+                self.assertEqual(decision.capability, CapabilityType.VISION_QUESTION)
+                self.assertTrue(decision.requires_frame)
+                self.assertTrue(decision.requires_question)
+
+    def test_question_instructions_are_task_aware(self):
+        relationship = self.engine.decide(self.router.route("What is the person holding?"))
+        verification = self.engine.decide(self.router.route("Is this a book?"))
+        general = self.engine.decide(self.router.route("What is this?"))
+
+        self.assertIn("relationship", relationship.instruction.lower())
+        self.assertIn("holding", relationship.instruction.lower())
+        self.assertIn("visible", verification.instruction.lower())
+        self.assertIn("visual assistant", general.instruction.lower())
+        self.assertEqual(relationship.question, "what is the person holding")
+        self.assertEqual(verification.question, "is this a book")
+        self.assertEqual(general.question, "what is this")
     def test_lifecycle_mapping(self):
         for transcript, expected in (
             ("status", CapabilityType.NO_ACTION),
